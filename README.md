@@ -31,14 +31,15 @@ car differs between units, so on another unit some features may stay off. If you
 
 | Home | All apps |
 | --- | --- |
-| ![Home: My car, the phone tile, Music and All apps](docs/images/home.png) | ![All apps as a list beside the Home dial](docs/images/all-apps.png) |
+| ![Home: My car with a photo, the phone tile, Music and All apps](docs/images/home.png) | ![All apps as a list beside the Home dial](docs/images/all-apps.png) |
 
 | Quick controls | Now playing |
 | --- | --- |
 | ![Quick controls over Home](docs/images/quick-controls.png) | ![Now playing with cover, song and keys](docs/images/now-playing.png) |
 
 The pictures are drawn by the app's own screen code on a computer, at 1024×600, right-hand drive,
-with a made-up song. They are not photos of a unit, where small details can differ.
+with a made-up song. The My car tile shows the maintainer's own text and car. They are not photos
+of a unit, where small details can differ.
 
 Home is one page: Radio and All apps on the driver's side, then the phone tile (Apple CarPlay,
 Android Auto or Phone) and a My car tile with your own text and photo. While music plays, Radio
