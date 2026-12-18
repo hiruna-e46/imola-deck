@@ -21,13 +21,18 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.publish && 'publish' || 'build' }}
+  # A run started by hand has its own group, so one that waits for approval never holds up a push.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.publish && 'publish' || github.event_name == 'workflow_dispatch' && 'signed' || 'build' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !inputs.publish }}
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # A run started by hand is the only kind that signs. It runs in the "signing" environment, which
+    # holds the signing secrets and makes the job wait for the maintainer's approval. Any other run
+    # has no environment.
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'signing' || '' }}
     permissions:
       contents: read
     outputs:
@@ -136,9 +141,8 @@ jobs:
             gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}-
             gradle-${{ runner.os }}-
 
-      # The key is put into a step's environment only in a run that someone with write access
-      # started by hand. A push or a pull request builds without it. Start a run by hand only on a
-      # branch that has been read: that branch's build files are given the key.
+      # The key is put into a step only in a run that was started by hand and that the maintainer
+      # approved (see "environment" above). A push or a pull request builds without it.
       - name: Restore signing key
         id: key
         env:

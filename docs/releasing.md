@@ -8,12 +8,12 @@ A push or a pull request only checks the code. It tests, lints and builds, but t
 is not used and no APK is kept.
 
 For a build to install in the car, run the Build workflow by hand: Actions › Build › Run
-workflow, choose the branch, leave "publish" unticked. That run signs the app and keeps the APK
-under Artifacts on its page for 14 days. Only someone with write access can start one.
+workflow on `main`, with "publish" unticked. The run waits for the maintainer: open it, check
+that it is on the commit you expect, press Review deployments, tick `signing` and approve. It
+then signs the app and keeps the APK under Artifacts on its page for 14 days.
 
-Read the branch before you start one: the run gives that branch's build files the signing key,
-and anyone signed in to GitHub can download the APK while it is kept. Delete the run when the
-test is done.
+Anyone signed in to GitHub can download that APK while it is kept. Delete the run when the test
+is done.
 
 ## Version numbers
 
@@ -34,7 +34,7 @@ A beta of a later version blocks a fix release of an earlier one: 0.2.1 can't fo
    release yet" paragraph out of the README's Install section. Merge it.
 2. Run the Build workflow by hand on that commit, and run the hand test below on its APK,
    installed over the previous release.
-3. Run the Build workflow on `main` with "publish" ticked.
+3. Run the Build workflow on `main` with "publish" ticked, and approve it as for a test build.
 4. Straight after, raise `appVersion` to the next beta, so later test builds don't share the
    published version's number.
 
@@ -61,7 +61,11 @@ Android refuses an update signed with a different key, so losing the key means e
 uninstall and start again, and a leaked key lets someone else publish an update.
 
 The key file and its password are kept by the maintainer outside GitHub, in two places. GitHub
-holds a copy in three Actions secrets:
+holds a copy in three secrets of the `signing` environment (Settings › Environments). The
+environment has the maintainer as required reviewer and allows `main` only, so a job can read
+the secrets only on `main` and only after he has approved that run. "Prevent self-review" is
+unticked, or he could not approve a run he started, and "Allow administrators to bypass" is
+unticked. There are no signing secrets at repository level.
 
 | Secret | Holds |
 | --- | --- |
@@ -80,9 +84,9 @@ To restore the secrets from the backup:
 
     base64 -i imoladeck.jks | pbcopy      # macOS; on Linux: base64 -w0 imoladeck.jks
 
-Paste the result into `SIGNING_KEYSTORE_B64` and re-enter the other two. Run the Build workflow
-by hand without "publish" and check that the certificate line in its log matches
-`SIGNING_CERT_SHA256`.
+Paste the result into `SIGNING_KEYSTORE_B64` in the `signing` environment and re-enter the other
+two. Run the Build workflow by hand without "publish" and check that the certificate line in its
+log matches `SIGNING_CERT_SHA256`.
 
 The workflow uses the secrets only in a run started by hand. Without them such a run still
 tests, lints and builds, and says that the build only checks the code.
