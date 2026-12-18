@@ -135,6 +135,7 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
     BackHandler(enabled = Diag.open) { Diag.open = false }
 
     TopStrip(
+        Screen.SETTINGS,
         title = "Settings",
         titleSize = 28,
         afterTitle = {

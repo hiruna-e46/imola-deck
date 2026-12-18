@@ -788,6 +788,8 @@ fun dateText(now: Long): String = SimpleDateFormat("MMMM d, yyyy", Locale.ENGLIS
  */
 @Composable
 fun TopStrip(
+    /** The screen this strip belongs to. Its keys go by this, not by the screen that is showing. */
+    screen: Screen,
     title: String? = null,
     titleSize: Int = 30,
     afterTitle: (@Composable () -> Unit)? = null,
@@ -809,11 +811,12 @@ fun TopStrip(
         }
     }
     // Home has only Quick controls (you're already home), which is also the way into Settings;
-    // Settings has only Home; other pages have both.
+    // Settings has only Home; other pages have both. A screen stays drawn while it fades out, so
+    // its keys must not change when another screen takes over.
     val keys: @Composable () -> Unit = {
         end?.invoke()
-        if (quickKey && st.screen != Screen.SETTINGS) StripKey(Glyphs.QUICK, "Quick controls") { st.quick = true }
-        if (st.screen != Screen.HOME) StripKey(Glyphs.HOME, "Home", fill = true) { st.screen = Screen.HOME }
+        if (quickKey && screen != Screen.SETTINGS) StripKey(Glyphs.QUICK, "Quick controls") { st.quick = true }
+        if (screen != Screen.HOME) StripKey(Glyphs.HOME, "Home", fill = true) { st.screen = Screen.HOME }
     }
     Row(Modifier.fillMaxWidth().height(84.dp), verticalAlignment = Alignment.CenterVertically) {
         if (driverRight) {

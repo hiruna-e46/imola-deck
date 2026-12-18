@@ -57,7 +57,7 @@ fun ColumnScope.AppsScreen() {
     val ctx = LocalContext.current
     val layout = AppsLayout.of(p.appsLayout)
     // The List has its own header: the dial is the Home button. Cards and Grid keep the usual strip.
-    if (layout == AppsLayout.LIST) ListHeader() else TopStrip(title = "All apps")
+    if (layout == AppsLayout.LIST) ListHeader() else TopStrip(Screen.APPS, title = "All apps")
     val (driving, rest) = remember(st.apps) {
         // One app per driving role (the best match), in the order above.
         val firsts = DRIVING_ROLES.mapNotNull { role -> st.apps.filter { it.role == role }.minByOrNull { it.rank } }
