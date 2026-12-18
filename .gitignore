@@ -1,0 +1,23 @@
+.gradle/
+.kotlin/
+build/
+*.apk
+local.properties
+.idea/
+*.iml
+*.jks
+*.keystore
+.DS_Store
+keystore.properties
+*.p12
+*.pem
+# Saved logs from a unit hold details of that unit.
+imoladeck-*.txt
+# Personal material: never commit photos of the car, VIN or plates, or raw design exports
+/photos/
+/private/
+/design-exports/
+*.heic
+*.HEIC
+__pycache__/
+*.pyc

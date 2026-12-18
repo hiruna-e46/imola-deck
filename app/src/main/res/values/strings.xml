@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Imola Deck</string>
+    <string name="bar_service_label">Imola Deck bar in other apps</string>
+    <string name="bar_service_summary">Imola Deck’s bar with Back, Home and Quick controls, over other apps.</string>
+    <string name="bar_service_description">Draws Imola Deck’s bar over the unit’s own bar while another app is in front, with keys for Quick controls, Back and Home. Android tells it which app and window came to the front, and it uses only those two names, to show or hide itself. It does not read the screen and nothing leaves the unit.</string>
+</resources>

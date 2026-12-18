@@ -1,0 +1,7 @@
+# The wrapper scripts must keep their line endings on every machine.
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary
+*.ttf binary

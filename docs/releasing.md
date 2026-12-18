@@ -1,0 +1,101 @@
+# Releasing
+
+For the maintainer. A release is always started by hand; a push or a merge never publishes.
+
+## Version numbers
+
+The version lives in `gradle.properties` as `appVersion`, written `0.2.0` or `0.2.0-beta.1`.
+Android's version code is worked out from it, so a beta sorts below its release and above
+everything before it:
+
+    major * 1,000,000 + minor * 10,000 + patch * 100 + (beta number, or 99 for a full release)
+
+A beta of a later version blocks a fix release of an earlier one: 0.2.1 can't follow
+0.3.0-beta.1. Publish the fix as part of the later version.
+
+## Publishing
+
+1. Open a pull request that sets `appVersion` and brings the changelog up to date. For a full
+   release, rename the Unreleased section to `## 0.2.0 - 2027-01-31` (the version and the date).
+   A beta takes its notes from Unreleased. Merge it.
+2. Run the hand test below on the build of that commit, installed over the previous release.
+3. Run the Build workflow on `main` with "publish" ticked.
+4. Straight after, raise `appVersion` to the next beta, so later test builds don't share the
+   published version's number.
+
+The workflow refuses a version that isn't newer than every tag, builds and signs the app, checks
+the signature against the pinned certificate, and publishes the APK with its mapping file and
+the notes. Betas are marked as pre-releases. A bad release is fixed by a new patch version, never
+by replacing files.
+
+Before publishing, check:
+
+- CI is green on the exact commit, and its lint report has no new warning left unexplained.
+- The permission list in the workflow log is unchanged, or the change is in the changelog and
+  PRIVACY.md.
+- A Discover log and a Unit check saved from that build have been read through for private data.
+
+## The signing key
+
+Android refuses an update signed with a different key, so losing the key means every user has to
+uninstall and start again, and a leaked key lets someone else publish an update.
+
+The key file and its password are kept by the maintainer outside GitHub, in two places. GitHub
+holds a copy in three Actions secrets:
+
+| Secret | Holds |
+| --- | --- |
+| `SIGNING_KEYSTORE_B64` | The key file, base64-encoded |
+| `SIGNING_KEYSTORE_PASSWORD` | The key file's password |
+| `SIGNING_KEY_PASSWORD` | The key's password. For this key it is the same as the file's |
+
+The key's name inside the file, `imoladeck`, is written in the workflow. It is not a secret, and
+as one it would be starred out of every log line that names the app.
+
+The repository variable `SIGNING_CERT_SHA256` pins the certificate. The first signed build prints
+the fingerprint to set it to; after that a build signed with any other key fails, and nothing can
+be published until it is set.
+
+To restore the secrets from the backup:
+
+    base64 -i imoladeck.jks | pbcopy      # macOS; on Linux: base64 -w0 imoladeck.jks
+
+Paste the result into `SIGNING_KEYSTORE_B64` and re-enter the other three. Run the Build workflow
+without "publish" and check that the certificate line in its log matches `SIGNING_CERT_SHA256`.
+
+Without the secrets the workflow still tests, lints and builds, and says that the build only
+checks the code.
+
+## Hand test in the car
+
+What matters most only exists on the head unit, so every build that goes into the car gets
+part A, and a release also gets part B. Note the build (version and CI run number), whether it
+was installed over an earlier version, and the unit. A step without a video or a saved log
+counts as not run. A bug found in the car adds a step here in the same change as its fix.
+
+### A. Every build (about five minutes)
+
+1. Start from ignition off. Home appears with the right time; nothing flashes black.
+2. Press the unit's Home key from another app. Home shows.
+3. Open All apps, scroll, open an app, come back. The list draws fully and the dial returns.
+4. Play music. The Music card shows the song; its keys work; Now playing opens.
+5. Open Quick controls. Switch Bluetooth off and on.
+6. Drive off. Settings rows dim and say why; they unlock within a few seconds of stopping.
+7. With the bar on: it shows over another app, with the right time, and hides on Home.
+8. With the bar on and another app in front, select reverse while parked. The bar must not sit
+   on the camera picture.
+9. Save a Discover log. Open it and search for your phone's name, the unit's Bluetooth name and
+   an address.
+
+### B. Before a release (about twenty minutes more)
+
+10. Wake after a short stop and after a night parked. The launcher is in front; the phone app
+    opens only if Start-up says so.
+11. Uninstall, install fresh, answer the first-run questions, then install the update over it.
+    Settings, the My car photo and notification access survive the update.
+12. Every Settings row once.
+13. Night mode with the headlights on and off, by day and after dark.
+14. The phone tile with the phone connected and not connected.
+15. My car editor: a large photo, a cut-out, and a cancelled picker.
+16. Reset all settings. The car photo, the driver side and the first-run answers stay.
+17. Diagnostics, Unit check and Discover open, record and save.

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bar in other apps. It asks Android for one kind of event only (a window came to the
+     front) and for no window content. That event can carry the window's title; the service reads
+     only the app's and the window's names from it. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/bar_service_description"
+    android:notificationTimeout="0"
+    android:summary="@string/bar_service_summary" />

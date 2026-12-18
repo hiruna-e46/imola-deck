@@ -1,0 +1,63 @@
+name: My unit
+description: Tell us how Imola Deck runs on your head unit, working or not
+labels: [unit report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Imola Deck has been driven on one unit so far, so every report helps, including "it all works". Please **don't attach a raw Discover log** or post serial numbers, Android IDs or Bluetooth/Wi-Fi addresses: issues are public.
+  - type: input
+    id: version
+    attributes:
+      label: Imola Deck version
+      description: Settings › System › About Imola Deck
+    validations:
+      required: true
+  - type: input
+    id: unit
+    attributes:
+      label: Head unit
+      description: Brand or seller, and the "Head unit" line from About
+      placeholder: "AutoChips AC8257 · Android 9 (API 28)"
+    validations:
+      required: true
+  - type: input
+    id: screen
+    attributes:
+      label: Screen size and resolution
+      placeholder: "7 inch, 1024×600"
+  - type: input
+    id: car
+    attributes:
+      label: Car and driver side
+      placeholder: "E39, left-hand drive"
+    validations:
+      required: true
+  - type: input
+    id: signals
+    attributes:
+      label: Car signals
+      description: The "Car signals" line from About, after a short drive with music playing
+      placeholder: "Seen: speed, CarPlay status · Not seen yet: driver side, music"
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works
+      options:
+        - label: Home, All apps and Settings look right (nothing cut off or overlapping)
+        - label: The main tile opens CarPlay or Android Auto
+        - label: The Music card shows the song and its keys work
+        - label: Night mode follows the headlights
+        - label: Settings locks while moving and unlocks when stopped
+        - label: The launcher stays the Home app after the unit sleeps and wakes
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything that didn't work or looked wrong
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before you post
+      options:
+        - label: I have checked that this report contains no serial numbers, addresses or raw Discover logs
+          required: true
