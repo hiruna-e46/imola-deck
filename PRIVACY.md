@@ -15,12 +15,17 @@ anything anywhere: no accounts, no analytics, no crash reporting, no ads.
   and whether it is playing or paused. This includes Bluetooth music from your phone. It is shown
   on the Music card and Now playing, and kept in memory only.
 - The unit's time zone and clock, to work out sunset and sunrise for night mode. No location is
-  used.
+  used. The unit's count of its own start-ups is read to tell a new drive from the last one.
 - Whether Wi-Fi, Bluetooth and the hotspot are on, whether Wi-Fi is connected, and the name of
-  the connected Bluetooth device when the unit gives it. They are shown in Quick controls and on
-  the bar, and kept in memory only. The Wi-Fi network's name is not read.
+  the connected Bluetooth device when the unit gives it. To find it the app asks Android which
+  paired device is connected, and holds that device's address in memory to notice when it
+  disconnects. They are shown in Quick controls and on the bar, and kept in memory only. The
+  Wi-Fi network's name is not read.
 - Which app is in front, only if you switch on Bar in other apps, so the bar can show over other
   apps and hide for the reverse camera, the phone app and the apps you choose. See below.
+- Facts about the unit's hardware and Android build (screen, memory, processor, graphics chip)
+  and frame timing, while Diagnostics is open. They are shown, not kept.
+- The Android ID, only so that it can be hidden from the logs below.
 
 ## What it keeps on the unit
 
@@ -28,14 +33,34 @@ anything anywhere: no accounts, no analytics, no crash reporting, no ads.
 - Three yes-or-no notes of whether this unit has ever sent a speed reading, reported the phone
   connection, or dimmed its screen for the headlights, and a count of how many drives Imola Deck
   has seen begin (up to 100). The This unit sheet uses them to tell "not seen yet" from "not on
-  this unit". No speeds, times or places are kept.
+  this unit". These notes hold no speeds, times or places.
 - A health log of the launcher itself: its starts, crashes, freezes and errors, which of its
-  screens was open, which settings were changed (not the My car text), when the car started
-  moving and came to rest (the moments Settings locks and unlocks: no speed, no place), Android's
-  own warnings about the app, and the last crash. Bluetooth/Wi-Fi addresses and the Android ID are
-  hidden before a line is written.
+  screens was open, which settings were changed (not the My car text), which of the unit's pages
+  you opened, which app the Music card followed, when the bar showed or hid and for which app,
+  when Wi-Fi or Bluetooth was switched from Quick controls, when the car started moving and came
+  to rest (the moments Settings locks and unlocks: no speed, no place), Android's own warnings
+  about the app, and the last crash. Bluetooth/Wi-Fi addresses and the Android ID are hidden
+  before a line is written.
 
 All of this sits in the app's private storage and is removed when you uninstall the app.
+
+## Permissions
+
+The app's manifest asks for these and no others:
+
+| Permission | Why |
+| --- | --- |
+| `QUERY_ALL_PACKAGES` | To list the unit's apps, and for Discover's scan |
+| `CHANGE_WIFI_STATE` | The Wi-Fi switch in Quick controls |
+| `BLUETOOTH`, `BLUETOOTH_ADMIN` | The Bluetooth switch and device name, up to Android 11 |
+| `WRITE_SECURE_SETTINGS` | Switching the bar on. Held only if you grant it with `adb` (below) |
+
+A library the app is built with (AndroidX Core) adds
+`io.github.hiruna_e46.imoladeck.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` to the built app. The
+app defines it for itself, no other app can hold it, and it gives access to nothing.
+
+Notification access (for the Music card) and the accessibility service (for Bar in other apps)
+are not permissions but switches in Android's own settings. Both are off until you turn them on.
 
 ## What it can change on the unit
 
@@ -45,12 +70,13 @@ a paired device; Imola Deck has no code that does.
 
 Bar in other apps is an Android accessibility service. It is off until you switch it on: in
 Android's own Accessibility page, or from Imola Deck's own sheet if you have granted the
-permission below, which skips Android's page and its warning. Android tells it which app and window came to the front; that
-message can also carry the window's title, which the bar never looks at. It cannot read the
-contents of the screen (window content is switched off in its declaration), and it never types
-or taps for you. Its Back and Home keys ask Android for Back and Home. The names of the last
-apps and windows it was told about are kept in memory, so you can hide the bar for one of them
-and so the Unit check can list them; your list of hidden apps is saved with your settings.
+permission below, which skips Android's page and its warning. Android tells it which app and
+window came to the front; that message can also carry the window's title, which the bar never
+looks at. It cannot read the contents of the screen (window content is switched off in its
+declaration), and it never types or taps for you. Its Back and Home keys ask Android for Back and
+Home. The names of the last apps and windows it was told about are kept in memory, so you can
+hide the bar for one of them and so the Unit check can list them; your list of hidden apps is
+saved with your settings.
 
 `WRITE_SECURE_SETTINGS` is declared, but stock Android does not give it to an installed app. The
 app holds it only if you run this yourself from a computer:
@@ -62,13 +88,14 @@ bar and again after the unit has closed the launcher.
 
 ## Unit check
 
-Settings › System › Diagnostics › Unit check lists what the launcher can read and do on this unit:
-the firmware's build type, whether Wi-Fi, Bluetooth and music details are readable, which of the
-unit's pages open, the launcher's own starts and restarts from the health log, the apps the bar has
-seen, and the names of the unit maker's apps. Serial numbers, the Android ID and Bluetooth/Wi-Fi
-addresses are hidden. It stays on the unit unless you save it, to the same places as a Discover log,
-and it is also added to Discover saves. It does not record song titles, network names or your
-phone's name, only whether the unit gives them. Read it before you share it all the same.
+Settings › System › Diagnostics › Unit check lists what the launcher can read and do on this
+unit: the firmware's build type, whether Wi-Fi, Bluetooth and music details are readable, which
+of the unit's pages open, the launcher's own starts and restarts from the health log, the apps
+the bar has seen, the last speed reading, and the names of the unit maker's apps. Serial numbers,
+the Android ID and Bluetooth/Wi-Fi addresses are hidden. It stays on the unit unless you save it,
+to the same places as a Discover log, and it is also added to Discover saves. It does not record
+song titles, network names or your phone's name, only whether the unit gives them. Read it before
+you share it all the same.
 
 ## Discover logs
 
@@ -89,9 +116,9 @@ network's name, song titles. **Read a log before you share it, and never post on
 issue.**
 
 A saved log is written where you choose (a USB stick), or to the unit's shared storage
-(`Download/ImolaDeck`, or `Android/data/…/files/ImolaDeck` on Android 9). That is outside the
-app's private storage: other apps on the unit may be able to read it, and on newer Android
-versions it stays after an uninstall. Delete saved logs once you have copied them.
+(`Download/ImolaDeck`, or `Android/data/…/files/ImolaDeck` on Android 9 and earlier). That is
+outside the app's private storage: other apps on the unit may be able to read it, and on newer
+Android versions it stays after an uninstall. Delete saved logs once you have copied them.
 
 ## Changes
 

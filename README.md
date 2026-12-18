@@ -2,15 +2,16 @@
 
 Imola Deck is a home screen (launcher) for the aftermarket Android head units fitted to older
 BMWs. Its look is inspired by BMW's 2012 to 2018 iDrive screens: dark background, large tiles, a
-red accent.
-The code, layout, icons and lettering are original.
+red accent. The code, layout and icons are original. The typeface is Barlow, an open font (see
+Licence).
 
 > **Unofficial project.** Imola Deck is an independent, non-commercial open-source project. It is
-> not affiliated with, endorsed by, sponsored by or approved by Bayerische Motoren Werke AG (BMW)
-> or any BMW Group company. BMW, iDrive and related names, model designations and logos are
-> trademarks of BMW AG, used here only to describe vehicle compatibility and design inspiration.
-> Apple CarPlay and Android Auto are trademarks of Apple Inc. and Google LLC. This project
-> contains no BMW software, images, icons, fonts or other BMW-owned assets.
+> not affiliated with, endorsed by, sponsored by or approved by Bayerische Motoren Werke AG (BMW),
+> any BMW Group company, Apple or Google. BMW, iDrive and BMW's model designations are trademarks
+> of BMW AG. They are named here only to say which cars the project fits and what inspired its
+> look. Apple CarPlay is a trademark of Apple Inc. Android and Android Auto are trademarks of
+> Google LLC. Bluetooth is a trademark of Bluetooth SIG, Inc. Wi-Fi is a trademark of Wi-Fi
+> Alliance. This project contains no BMW software, logos, icons, fonts or artwork.
 
 ## What it has been tested on
 
@@ -23,9 +24,9 @@ So far it has been driven in one car, an E46, on one unit:
 | CAN box | Raise, for the 3 Series 1998 to 2006 |
 | CarPlay app | CPLink |
 
-It should run on any Android 8 or later unit, and scales to 1280×720. What it reads from the
-car differs between units, so on another unit some features may stay off. If you try it, the
-"My unit" issue form tells us what worked.
+It is built for Android 8 and later and for screens up to 1280×720, but it has only been run on
+the unit above. What it reads from the car differs between units, so on another unit some
+features may stay off. If you try it, the "My unit" issue form tells us what worked.
 
 ## Screens
 
@@ -38,8 +39,8 @@ car differs between units, so on another unit some features may stay off. If you
 | ![Quick controls over Home](docs/images/quick-controls.png) | ![Now playing with cover, song and keys](docs/images/now-playing.png) |
 
 The pictures are drawn by the app's own screen code on a computer, at 1024×600, right-hand drive,
-with a made-up song. The My car tile shows the maintainer's own text and car. They are not photos
-of a unit, where small details can differ.
+with a made-up song. The My car tile shows the maintainer's own text and car, with the badge and
+number plate painted out. They are not photos of a unit, where small details can differ.
 
 Home is one page: Radio and All apps on the driver's side, then the phone tile (Apple CarPlay,
 Android Auto or Phone) and a My car tile with your own text and photo. While music plays, Radio
@@ -52,7 +53,7 @@ an arc beside a dial that is the Home button), Cards and Grid.
 Quick controls, the key in the top strip, holds Wi-Fi, Bluetooth, hotspot status, a shortcut to
 the unit's sound page and Night mode. Settings opens from there. It has two tabs: Imola Deck
 (Display, Home screen, Apps, Start-up, System) and Unit (tiles that open the unit's own pages).
-While the car is moving only Night mode can be changed.
+On a unit that sends the car's speed, only Night mode can be changed while moving (see Driving).
 
 Every screen mirrors for left-hand and right-hand drive.
 
@@ -62,24 +63,28 @@ experimental. See Known limits.
 
 ## Install
 
-Open Releases on this repository's page and download the newest `ImolaDeck-x.y.z.apk`. Versions
-marked Pre-release are betas.
+There is no release yet. Until one is published the Releases page is empty, and the only way to
+try Imola Deck is to build it (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+
+Once there is one: open Releases on this repository's page and download the newest
+`ImolaDeck-x.y.z.apk`. Versions marked Pre-release are betas.
 
 1. Copy the `.apk` to a USB stick and plug it into the unit.
 2. Open the unit's file manager and tap the file. If Android asks, allow installs from the file
    manager ("Install unknown apps").
 3. Press the unit's Home key. When it asks which app to use, choose Imola Deck and Always. If it
-   doesn't ask, open Settings › System › Default home app.
+   doesn't ask, open Imola Deck from the unit's app list, then Quick controls › Settings ›
+   System › Default home app.
 4. Answer the two first-run questions: which side the steering wheel is on, and which phone you
    plug in.
 5. Tap the phone tile. If the phone app can't be found, Imola Deck asks you to pick it once.
 
 To update, install the newer `.apk` over the old one. Your settings stay. To go back to the
-stock screen, open the unit's Android settings › Apps › Default apps › Home app and choose the
-original launcher.
+stock screen, open the unit's Android settings › Apps › Default apps › Home app (the path
+differs between units) and choose the original launcher.
 
-Every release is signed with the same project key, and Android refuses an update signed with any
-other. See [SECURITY.md](SECURITY.md).
+Releases are signed with one project key, and Android refuses an update signed with any other.
+[SECURITY.md](SECURITY.md) gives the key's fingerprint.
 
 ## What it reads from the unit
 
@@ -99,6 +104,17 @@ shows which signals your unit has sent.
 The app has no internet permission and sends nothing anywhere. [PRIVACY.md](PRIVACY.md) lists
 everything it reads, keeps and can change.
 
+## Driving
+
+Set Imola Deck up while parked. It is a hobby project that has been driven in one car. Nobody has
+assessed it against any rule on driver distraction, and it comes with no warranty (see the
+licence).
+
+The driving lock is a convenience, not a safety system. It needs the unit to send the car's
+speed, which not every unit does: Settings › Unit › This unit shows whether yours has. Without a
+speed reading nothing locks, and if the readings stop while moving the lock lets go after half a
+minute. It covers Settings and the My car editor only.
+
 ## Known limits
 
 - Bar in other apps must not cover the reverse camera, and how a unit shows its camera differs.
@@ -108,7 +124,8 @@ everything it reads, keeps and can change.
   unit's built-in apps.
 - Night mode › Sunset works from the unit's time zone, not its location. Far from the zone's
   reference city it can be out by an hour or more. Use Headlights there.
-- The driving lock covers Settings and the My car editor. Apps are never locked.
+- The driving lock covers Settings and the My car editor. Apps are never locked. The lock has not
+  yet been confirmed on a drive.
 - English only, with a 24-hour or 12-hour clock and a fixed date format.
 - Android 10 and later are untested.
 
@@ -118,12 +135,14 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-Imola Deck is licensed under the [Apache License 2.0](LICENSE). The licence covers the code only
-and grants no rights to any trademark.
+Imola Deck is licensed under the [Apache License 2.0](LICENSE). That covers the code, the
+documents and the drawn pictures. It does not cover the car photo in `docs/images/home.png`,
+which stays the maintainer's, or the Barlow font files, which have their own licence (below). It
+grants no rights to any trademark.
 
 It bundles the Barlow typeface, © 2017 The Barlow Project Authors, under the SIL Open Font
 License 1.1 ([OFL-Barlow.txt](OFL-Barlow.txt)). The app ships no car photo: the My car tile uses
 the one each owner adds. Third-party notices are in [NOTICE](NOTICE) and on the app's
 Settings › System › About Imola Deck screen.
 
-Imola Deck is free and non-commercial: no ads, no paid builds, no donations.
+The project takes no money: no ads, no paid builds, no donations.

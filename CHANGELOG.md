@@ -17,7 +17,7 @@ This will be 0.2.0, the first public release.
 - Quick controls: Wi-Fi, Bluetooth, hotspot status, a shortcut to the unit's sound page and Night
   mode, in one sheet that works while driving.
 - Settings in two tabs: Imola Deck for the launcher, and Unit with tiles that open the unit's own
-  pages. While the car is moving only Night mode can be changed.
+  pages. On a unit that sends the car's speed, only Night mode can be changed while moving.
 - Three accent colours and three text sizes.
 - Driver side: what you press sits nearest you, for right-hand or left-hand drive.
 - Night mode by sunset (from the unit's time zone, no location), by the headlights, or fixed.
@@ -38,7 +38,9 @@ This will be 0.2.0, the first public release.
 - `QUERY_ALL_PACKAGES` to list the unit's apps.
 - `WRITE_SECURE_SETTINGS` is declared, but stock Android gives it only if you grant it yourself
   with `adb`. It lets the bar switch itself on, and back on after the unit closes the launcher.
-- Saved logs hide serial numbers, the Android ID, Bluetooth and Wi-Fi addresses, device and
-  network names and passwords, and never contain the text of a notification.
+- Saved logs hide serial numbers, the Android ID, Bluetooth and Wi-Fi addresses, and the values
+  of settings that hold a device name, a network name or a password. They never contain the text
+  of a notification. A log can still hold your phone's name or a song title: read it before you
+  share it.
 
 See [PRIVACY.md](PRIVACY.md).

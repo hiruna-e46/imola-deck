@@ -35,8 +35,9 @@ reporting. CI fails a build whose APK asks for a network permission.
 
 Every screen works by day and by night, with the driver on either side.
 
-It is used in a moving car. Touch areas are at least 76 dp, text is readable at a glance, and
-anything that needs reading or typing stays in Settings, which locks while moving.
+It is used in a moving car. Touch areas in the launcher's own screens are at least 76 dp tall
+(buttons on sheets are 60 dp), text is readable at a glance, and anything that needs reading or
+typing stays in Settings, which locks while moving on a unit that sends the car's speed.
 
 The unit's graphics chip is weak. Animate inside `graphicsLayer`, avoid off-screen layers, and
 say in the pull request how you checked the frame rate (Settings › System › Diagnostics).
@@ -44,7 +45,8 @@ say in the pull request how you checked the frame rate (Settings › System › 
 No BMW material: no logos, roundel, fonts, software or screenshots, and no "BMW" or "iDrive" in
 the app's name. Describing compatibility ("for the E46") is fine.
 
-No personal data in code, tests, screenshots or commit messages.
+No personal data in code, tests, screenshots or commit messages. (The Home picture in the
+README shows the maintainer's own car and text, by his choice.)
 
 Logic that doesn't need Android (timing rules, maths, text handling) goes in plain Kotlin with a
 unit test under `app/src/test`, so it can be checked without a unit.
@@ -72,9 +74,9 @@ Branch from `main` and open the pull request against `main`. Keep one change per
 and add a line to the Unreleased section of [CHANGELOG.md](CHANGELOG.md) if a driver would notice
 the change.
 
-CI has to pass: format, unit tests, lint and a release build. Say what you tested and on which
-unit. If you couldn't test on a unit, say so. The change stays marked unconfirmed until someone
-has.
+CI has to pass: format, unit tests, lint and a release build. It does not sign the build or keep
+an APK; to try your change, build it yourself. Say what you tested and on which unit. If you
+couldn't test on a unit, say so. The change stays marked unconfirmed until someone has.
 
 You may use AI tools; say so in the pull request, and submit only code you have read, understand
 and can explain yourself. Most of this project was written that way.

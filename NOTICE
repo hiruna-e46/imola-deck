@@ -1,13 +1,15 @@
-Imola Deck: a home-screen launcher for Android head units, made for the BMW 3 Series (E46)
+Imola Deck: a home-screen launcher for the aftermarket Android head units fitted to older BMWs
 Copyright 2026 hiruna-e46
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
 This product bundles third-party components:
 
-- Barlow typeface (Regular, Medium, SemiBold)
+- Barlow typeface (Regular, Medium, SemiBold), version 1.408
   Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
   Licensed under the SIL Open Font License, Version 1.1: see OFL-Barlow.txt.
+  The three files in app/src/main/res/font are cut-down copies: 272 of the 694 glyphs, hinting
+  removed. They remain under the Open Font License.
 
 - Time zone reference places (app/src/main/res/raw/tz_places.txt)
   Taken from zone.tab in the IANA Time Zone Database (https://www.iana.org/time-zones), which is
@@ -20,8 +22,9 @@ This product bundles third-party components:
   Licensed under the Apache License, Version 2.0.
 
 Imola Deck is an independent, unofficial, non-commercial project. It is not affiliated with,
-endorsed by, sponsored by, or approved by Bayerische Motoren Werke AG (BMW) or any BMW Group
-company. BMW, iDrive and related names and model designations are trademarks of BMW AG and are
-used only to describe vehicle compatibility and design inspiration. Apple CarPlay and Android Auto
-are trademarks of Apple Inc. and Google LLC. Imola Deck contains no BMW software, images, icons,
-fonts or other BMW-owned assets.
+endorsed by, sponsored by or approved by Bayerische Motoren Werke AG (BMW), any BMW Group
+company, Apple or Google. BMW, iDrive and BMW's model designations are trademarks of BMW AG. They
+are named here only to say which cars the project fits and what inspired its look. Apple CarPlay
+is a trademark of Apple Inc. Android and Android Auto are trademarks of Google LLC. Bluetooth is
+a trademark of Bluetooth SIG, Inc. Wi-Fi is a trademark of Wi-Fi Alliance. Imola Deck contains no
+BMW software, logos, icons, fonts or artwork.
