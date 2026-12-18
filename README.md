@@ -38,7 +38,7 @@ features may stay off. If you try it, the "My unit" issue form tells us what wor
 | --- | --- |
 | ![Quick controls over Home](docs/images/quick-controls.png) | ![Now playing with cover, song and keys](docs/images/now-playing.png) |
 
-![Home, then All apps opening as a list and closing again](docs/images/home-all-apps.gif)
+![Home, then All apps opening as a list, scrolled down and back up, and closing again](docs/images/home-all-apps.gif)
 
 The pictures are drawn by the app's own screen code on a computer, at 1024×600, right-hand drive,
 with a made-up song. The My car tile shows the maintainer's own text and car, with the badge and
