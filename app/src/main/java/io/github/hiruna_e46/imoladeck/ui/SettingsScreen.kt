@@ -996,7 +996,7 @@ private fun BarSetup(onDone: () -> Unit) {
                 BarPoint(Glyphs.CARD, "Draws the Imola Deck bar over the unit’s own bar in other apps, with Back, Home and Quick controls.")
                 BarPoint(
                     Glyphs.PERSON,
-                    "Android asks you to allow it under Accessibility, with a strong warning. It uses only the name of the app in front.",
+                    "Android may ask you to allow it under Accessibility, with a strong warning. It uses only the app and window names.",
                 )
                 BarPoint(
                     Glyphs.CAMERA,
@@ -1213,10 +1213,11 @@ private fun AppPicker(title: String, apps: List<AppEntry>, onDismiss: () -> Unit
 
 private const val DISCLAIMER =
     "Imola Deck is an independent, unofficial, non-commercial project. It is not affiliated with, endorsed by, " +
-        "sponsored by or approved by BMW AG or any BMW Group company. BMW, iDrive and related names are " +
-        "trademarks of BMW AG and are used only to describe compatibility and design inspiration. " +
-        "Apple CarPlay and Android Auto are trademarks of Apple Inc. and Google LLC. " +
-        "Imola Deck contains no BMW software, images, icons or fonts."
+        "sponsored by or approved by BMW AG, any BMW Group company, Apple or Google. BMW, iDrive and related names " +
+        "are trademarks of BMW AG and are used only to describe compatibility and design inspiration. " +
+        "Apple CarPlay is a trademark of Apple Inc. Android and Android Auto are trademarks of Google LLC. " +
+        "Bluetooth is a trademark of Bluetooth SIG, Inc. Wi-Fi is a trademark of Wi-Fi Alliance. " +
+        "Imola Deck contains no BMW software, logos, icons or fonts."
 
 @Composable
 internal fun Heading(text: String) {

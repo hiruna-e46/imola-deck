@@ -1,8 +1,10 @@
 name: Build
 
-# Every run checks the format, tests, lints and builds the app. Nothing is published unless the
-# workflow is started by hand on main with "publish" ticked: then the build becomes a GitHub release
-# tagged with the version in gradle.properties (a pre-release if that version is a beta).
+# Every run checks the format, tests, lints and builds the app. A push or a pull request stops
+# there: the signing key is not used and no APK is kept. A run started by hand signs the build and
+# keeps the APK as an artifact, to install in the car. Nothing is published unless that run is on
+# main with "publish" ticked: then the build becomes a GitHub release tagged with the version in
+# gradle.properties (a pre-release if that version is a beta).
 on:
   push:
     branches: [main]
@@ -122,9 +124,9 @@ jobs:
 
       # A fresh entry each week (or when the build files change), started from the last one, so the
       # cache keeps up with what the build really downloads.
-      # Not used for a build that will be published: that one downloads everything afresh.
+      # Not used for a build started by hand: a build that is signed downloads everything afresh.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: env.PUBLISH != 'true'
+        if: github.event_name != 'workflow_dispatch'
         with:
           path: |
             ~/.gradle/caches
@@ -134,12 +136,18 @@ jobs:
             gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}-
             gradle-${{ runner.os }}-
 
+      # The key is put into a step's environment only in a run that someone with write access
+      # started by hand. A push or a pull request builds without it. Start a run by hand only on a
+      # branch that has been read: that branch's build files are given the key.
       - name: Restore signing key
         id: key
         env:
-          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          KEYSTORE_B64: ${{ github.event_name == 'workflow_dispatch' && secrets.SIGNING_KEYSTORE_B64 || '' }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
+            echo "::notice::Not started by hand: this build checks the code and is not signed."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          elif [ -n "$KEYSTORE_B64" ]; then
             # A secret pasted with line ends or a trailing space still decodes.
             printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
@@ -155,10 +163,10 @@ jobs:
 
       - name: Test, lint and build
         env:
-          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SIGNING_KEYSTORE_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.SIGNING_KEYSTORE_PASSWORD || '' }}
           # Not a secret: as one it would be starred out of every log line that names the app.
           SIGNING_KEY_ALIAS: imoladeck
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.SIGNING_KEY_PASSWORD || '' }}
         run: ./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease --stacktrace
 
       - name: Upload test report
@@ -248,12 +256,15 @@ jobs:
           # The mapping file turns the shortened names in a crash report back into real ones.
           cp app/build/outputs/mapping/release/mapping.txt "out/${APK_NAME%.apk}-mapping.txt"
 
+      # Only a signed build is kept. Any other carries a throwaway debug signature, could not update
+      # an installed copy, and should not be handed out under the project's name.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.key.outputs.signed == 'true'
         with:
           name: build-${{ github.run_number }}
           path: out/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14
 
   release:
     needs: build

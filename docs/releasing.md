@@ -2,6 +2,19 @@
 
 For the maintainer. A release is always started by hand; a push or a merge never publishes.
 
+## Test builds
+
+A push or a pull request only checks the code. It tests, lints and builds, but the signing key
+is not used and no APK is kept.
+
+For a build to install in the car, run the Build workflow by hand: Actions › Build › Run
+workflow, choose the branch, leave "publish" unticked. That run signs the app and keeps the APK
+under Artifacts on its page for 14 days. Only someone with write access can start one.
+
+Read the branch before you start one: the run gives that branch's build files the signing key,
+and anyone signed in to GitHub can download the APK while it is kept. Delete the run when the
+test is done.
+
 ## Version numbers
 
 The version lives in `gradle.properties` as `appVersion`, written `0.2.0` or `0.2.0-beta.1`.
@@ -17,8 +30,10 @@ A beta of a later version blocks a fix release of an earlier one: 0.2.1 can't fo
 
 1. Open a pull request that sets `appVersion` and brings the changelog up to date. For a full
    release, rename the Unreleased section to `## 0.2.0 - 2027-01-31` (the version and the date).
-   A beta takes its notes from Unreleased. Merge it.
-2. Run the hand test below on the build of that commit, installed over the previous release.
+   A beta takes its notes from Unreleased. For the first release, also take the "There is no
+   release yet" paragraph out of the README's Install section. Merge it.
+2. Run the Build workflow by hand on that commit, and run the hand test below on its APK,
+   installed over the previous release.
 3. Run the Build workflow on `main` with "publish" ticked.
 4. Straight after, raise `appVersion` to the next beta, so later test builds don't share the
    published version's number.
@@ -28,9 +43,14 @@ the signature against the pinned certificate, and publishes the APK with its map
 the notes. Betas are marked as pre-releases. A bad release is fixed by a new patch version, never
 by replacing files.
 
+Leave "release immutability" switched off in the repository's settings. For a beta, the publish
+step publishes the release first and adds the files after, which an immutable release would
+refuse.
+
 Before publishing, check:
 
-- CI is green on the exact commit, and its lint report has no new warning left unexplained.
+- The checks are green on the exact commit, and its lint report has no new warning left
+  unexplained.
 - The permission list in the workflow log is unchanged, or the change is in the changelog and
   PRIVACY.md.
 - A Discover log and a Unit check saved from that build have been read through for private data.
@@ -60,11 +80,12 @@ To restore the secrets from the backup:
 
     base64 -i imoladeck.jks | pbcopy      # macOS; on Linux: base64 -w0 imoladeck.jks
 
-Paste the result into `SIGNING_KEYSTORE_B64` and re-enter the other three. Run the Build workflow
-without "publish" and check that the certificate line in its log matches `SIGNING_CERT_SHA256`.
+Paste the result into `SIGNING_KEYSTORE_B64` and re-enter the other two. Run the Build workflow
+by hand without "publish" and check that the certificate line in its log matches
+`SIGNING_CERT_SHA256`.
 
-Without the secrets the workflow still tests, lints and builds, and says that the build only
-checks the code.
+The workflow uses the secrets only in a run started by hand. Without them such a run still
+tests, lints and builds, and says that the build only checks the code.
 
 ## Hand test in the car
 
