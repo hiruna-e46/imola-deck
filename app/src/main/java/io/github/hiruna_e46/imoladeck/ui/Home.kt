@@ -139,7 +139,7 @@ fun ColumnScope.HomeScreen() {
     val ctx = LocalContext.current
     val gap = 24.dp
     val music = UnitData.music.takeIf { p.musicCard }
-    TopStrip()
+    TopStrip(Screen.HOME)
     val column: @Composable () -> Unit = {
         Column(Modifier.width(214.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
             Crossfade(music != null, Modifier.weight(1f).fillMaxWidth(), animationSpec = tween(300), label = "music") { playing ->

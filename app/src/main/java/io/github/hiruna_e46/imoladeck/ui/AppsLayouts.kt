@@ -427,6 +427,12 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
                         val k = 104f / 128f + (1f - 104f / 128f) * d
                         scaleX = k
                         scaleY = k
+                    } else if (moving && from != null && d < 1f) {
+                        // The first frame after the List is built (first opening, or the first after
+                        // the layout was changed back to List): the dial's own place is not known yet,
+                        // so it would be drawn settled in the List for one frame before it jumps to
+                        // Home's ring. Home's ring is still showing there, so leave the dial out.
+                        alpha = 0f
                     } else if (!moving) {
                         // Exit finished but the page is still fading out: without this the dial snaps back
                         // to its List spot and shows as a faint ring over Home's All apps tab for a moment.

@@ -71,6 +71,7 @@ fun ColumnScope.NowPlayingScreen() {
     val bluetooth = m?.pkg == BLUETOOTH_PKG
     val app = if (m == null || bluetooth) null else st.apps.firstOrNull { it.pkg == m.pkg }
     TopStrip(
+        Screen.NOW,
         title = "Now playing",
         titleSize = 28,
         quickKey = false,

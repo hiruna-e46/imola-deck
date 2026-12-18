@@ -38,9 +38,13 @@ features may stay off. If you try it, the "My unit" issue form tells us what wor
 | --- | --- |
 | ![Quick controls over Home](docs/images/quick-controls.png) | ![Now playing with cover, song and keys](docs/images/now-playing.png) |
 
+![Home, then All apps opening as a list and closing again](docs/images/home-all-apps.gif)
+
 The pictures are drawn by the app's own screen code on a computer, at 1024×600, right-hand drive,
 with a made-up song. The My car tile shows the maintainer's own text and car, with the badge and
-number plate painted out. They are not photos of a unit, where small details can differ.
+number plate painted out. They are not photos of a unit, where small details can differ. The
+moving picture is drawn the same way, frame by frame at the speed the app asks for, and a white
+dot marks each tap. A unit may play it less smoothly.
 
 Home is one page: Radio and All apps on the driver's side, then the phone tile (Apple CarPlay,
 Android Auto or Phone) and a My car tile with your own text and photo. While music plays, Radio
@@ -136,13 +140,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Licence
 
 Imola Deck is licensed under the [Apache License 2.0](LICENSE). That covers the code, the
-documents and the drawn pictures. It does not cover the car photo in `docs/images/home.png`,
-which stays the maintainer's, or the Barlow font files, which have their own licence (below). It
-grants no rights to any trademark.
+documents and the drawn pictures. It does not cover the car photo in `docs/images/home.png` and
+`docs/images/home-all-apps.gif`, which stays the maintainer's, or the Barlow font files, which
+have their own licence (below). It grants no rights to any trademark.
 
 It bundles the Barlow typeface, © 2017 The Barlow Project Authors, under the SIL Open Font
 License 1.1 ([OFL-Barlow.txt](OFL-Barlow.txt)). The app ships no car photo: the My car tile uses
 the one each owner adds. Third-party notices are in [NOTICE](NOTICE) and on the app's
 Settings › System › About Imola Deck screen.
-
-The project takes no money: no ads, no paid builds, no donations.
