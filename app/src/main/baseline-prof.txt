@@ -1,0 +1,4 @@
+# Ask ART to compile all of the app's own code ahead of time (Compose ships its own rules).
+# Installed by androidx.profileinstaller; compiled at the next background dexopt.
+HSPLio/github/hiruna_e46/imoladeck/**->**(**)**
+Lio/github/hiruna_e46/imoladeck/**

@@ -1,0 +1,18 @@
+version: 2
+updates:
+  # Build plugins and libraries. An upgrade is merged only after a build and a pass in the car:
+  # a newer Compose can change frame times on the unit.
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      compose-and-androidx:
+        patterns: ["androidx.*"]
+      kotlin-and-build:
+        patterns: ["org.jetbrains.kotlin*", "com.android.*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

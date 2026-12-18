@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Checks switched off for the whole app, each with its reason. A check that is wrong in one place
+     only is switched off there instead, with @SuppressLint and a comment. -->
+<lint>
+    <!-- Dependabot opens a pull request for each newer version. -->
+    <issue id="GradleDependency" severity="ignore" />
+
+    <!-- targetSdk moves together with the build tools. The app is installed by hand, so no store
+         deadline applies. -->
+    <issue id="OldTargetApi" severity="ignore" />
+</lint>

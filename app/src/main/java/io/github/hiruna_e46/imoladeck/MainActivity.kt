@@ -1,0 +1,501 @@
+package io.github.hiruna_e46.imoladeck
+
+import android.app.role.RoleManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.LauncherApps
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.os.UserHandle
+import android.provider.Settings
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import io.github.hiruna_e46.imoladeck.bar.BarService
+import io.github.hiruna_e46.imoladeck.diag.Diag
+import io.github.hiruna_e46.imoladeck.diag.Discover
+import io.github.hiruna_e46.imoladeck.diag.HealthLog
+import io.github.hiruna_e46.imoladeck.diag.UnitCheck
+import io.github.hiruna_e46.imoladeck.ui.AppsScreen
+import io.github.hiruna_e46.imoladeck.ui.Backdrop
+import io.github.hiruna_e46.imoladeck.ui.CarEditor
+import io.github.hiruna_e46.imoladeck.ui.CarplayChooser
+import io.github.hiruna_e46.imoladeck.ui.DesignScale
+import io.github.hiruna_e46.imoladeck.ui.DiscoverOverlay
+import io.github.hiruna_e46.imoladeck.ui.FirstRunScreen
+import io.github.hiruna_e46.imoladeck.ui.HomeScreen
+import io.github.hiruna_e46.imoladeck.ui.LauncherState
+import io.github.hiruna_e46.imoladeck.ui.LocalLauncher
+import io.github.hiruna_e46.imoladeck.ui.LocalPrefs
+import io.github.hiruna_e46.imoladeck.ui.NowPlayingScreen
+import io.github.hiruna_e46.imoladeck.ui.QuickControls
+import io.github.hiruna_e46.imoladeck.ui.Screen
+import io.github.hiruna_e46.imoladeck.ui.SettingsScreen
+import io.github.hiruna_e46.imoladeck.ui.Sheet
+import io.github.hiruna_e46.imoladeck.ui.ThisUnitSheet
+import io.github.hiruna_e46.imoladeck.ui.Typing
+import io.github.hiruna_e46.imoladeck.ui.UnitCheckOverlay
+import io.github.hiruna_e46.imoladeck.ui.swallowTaps
+import io.github.hiruna_e46.imoladeck.ui.tapGuard
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+
+    private lateinit var prefs: Prefs
+    private val state = LauncherState()
+    private var loadJob: Job? = null
+    private var screenOffAt = -1L
+    private var screenOnAt = -1L
+
+    /** The launcher started with the screen off and a new drive was already due (see onCreate). */
+    private var pendingNewDrive = false
+
+    /** True between onStart and onStop: the launcher is what's on screen. */
+    private var visible = false
+
+    private val launcherApps by lazy { getSystemService(LauncherApps::class.java) }
+
+    /** Keeps the app list current when apps are installed, updated or removed. */
+    private val packageCallback = object : LauncherApps.Callback() {
+        override fun onPackageAdded(packageName: String, user: UserHandle) = reloadApps()
+        override fun onPackageRemoved(packageName: String, user: UserHandle) = reloadApps()
+        override fun onPackageChanged(packageName: String, user: UserHandle) = reloadApps()
+        override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = reloadApps()
+        override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = reloadApps()
+    }
+
+    /** These units sleep when the ignition goes off; a screen-on after a long screen-off counts as a new drive. */
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val now = SystemClock.elapsedRealtime()
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    screenOffAt = now
+                    screenOnAt = -1L
+                    // The screen has been on since the launcher started: from here the usual rule decides.
+                    pendingNewDrive = false
+                    prefs.lastScreenOffAt = now
+                    alive(now)
+                }
+
+                Intent.ACTION_SCREEN_ON -> {
+                    screenOnAt = now
+                    prefs.lastScreenOffAt = -1L
+                    // Stamp both clocks now: the next heartbeat can be a minute away, and a launcher
+                    // closed before it would otherwise look as if it had slept through this wake.
+                    alive(now)
+                    handleWake()
+                }
+            }
+        }
+    }
+
+    private val heartbeat = Handler(Looper.getMainLooper())
+    private val beat = object : Runnable {
+        override fun run() {
+            alive(SystemClock.elapsedRealtime())
+            heartbeat.postDelayed(this, 60_000L)
+        }
+    }
+
+    /** Notes that the launcher is running, on both clocks (see DrivePolicy.coldStart). */
+    private fun alive(elapsed: Long) {
+        prefs.lastAliveAt = elapsed
+        prefs.lastAliveUptime = SystemClock.uptimeMillis()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = Boot.init(applicationContext)
+        state.screen = homeOrSetup()
+        openAsked(intent)
+        setContent {
+            LaunchedEffect(prefs.fullscreen, Typing.active) { applyBars(prefs.fullscreen, Typing.active) }
+            LaunchedEffect(state.screen) {
+                HealthLog.add("SCREEN", state.screen.name.lowercase())
+                state.sheet = null
+                state.quick = false
+                Diag.onScreen(state.screen)
+            }
+            // The My car editor never stays open while moving: moving off closes it (everything typed
+            // is already saved), and it can't be opened on the move.
+            LaunchedEffect(UnitData.moving, state.screen) {
+                if (UnitData.moving && state.screen == Screen.CAR) state.screen = Screen.HOME
+            }
+            // The Unit check is a page to read: like Settings' own pages it closes when the car moves off.
+            LaunchedEffect(UnitData.moving, UnitCheck.open) {
+                if (UnitData.moving && UnitCheck.open) UnitCheck.open = false
+            }
+            // First run: moving off puts the questions away. They are offered again at the next
+            // start or drive (see homeOrSetup), not at every stop.
+            LaunchedEffect(prefs.firstRunDone, UnitData.moving, state.screen) {
+                if (state.screen == Screen.SETUP && (prefs.firstRunDone || UnitData.moving)) state.screen = Screen.HOME
+            }
+            LaunchedEffect(prefs.nightMode, UnitData.headlights) {
+                Night.load(applicationContext)
+                while (true) {
+                    Night.update(prefs.nightMode, UnitData.headlights)
+                    delay(30_000L)
+                }
+            }
+            CompositionLocalProvider(LocalPrefs provides prefs, LocalLauncher provides state) {
+                BackHandler(enabled = true) {
+                    when {
+                        UnitCheck.open -> UnitCheck.open = false
+                        state.quick -> state.quick = false
+                        state.sheet != null -> state.sheet = null
+                        state.choosingCarplay -> state.choosingCarplay = false
+                        state.screen == Screen.APPS -> state.goHome(prefs.appsLayout == "list")
+                        else -> state.screen = Screen.HOME
+                    }
+                }
+                DesignScale {
+                    Backdrop(prefs.lighting) {
+                        // Every screen stays built once it has been opened (except the car editor), so
+                        // switching never has to build a screen on its first frame. Switching is one
+                        // short cross-fade: the screen leaving fades out while the new one fades in and
+                        // settles from 12 dp lower (Home from a touch smaller). All of it runs in the
+                        // graphics layer: nothing recomposes while it plays.
+                        Box(Modifier.fillMaxSize()) {
+                            ScreenLayer(Screen.HOME) { HomeScreen() }
+                            ScreenLayer(Screen.APPS) { AppsScreen() }
+                            ScreenLayer(Screen.SETTINGS) { SettingsScreen(onRequestHome = ::requestHomeRole) }
+                            ScreenLayer(Screen.CAR, keep = false) { CarEditor() }
+                            ScreenLayer(Screen.SETUP, keep = false) { FirstRunScreen() }
+                            ScreenLayer(Screen.NOW, keep = false) { NowPlayingScreen() }
+                            if (state.quick) {
+                                QuickControls(
+                                    apps = state.apps,
+                                    onClose = { state.quick = false },
+                                    onSettings = {
+                                        state.quick = false
+                                        state.settingsUnitTab = false
+                                        state.screen = Screen.SETTINGS
+                                    },
+                                )
+                            }
+                            // Settings › Unit › This unit, over the whole screen (Settings closes it when it is left).
+                            if (state.sheet == Sheet.THIS_UNIT && state.screen == Screen.SETTINGS) ThisUnitSheet()
+                            if (UnitCheck.open) UnitCheckOverlay(apps = state.apps, onDismiss = { UnitCheck.open = false })
+                            if (Discover.open) DiscoverOverlay(onDismiss = { Discover.open = false })
+                            if (state.choosingCarplay) CarplayChooser()
+                        }
+                    }
+                }
+            }
+        }
+        Diag.attach(this, state)
+        launcherApps.registerCallback(packageCallback, Handler(Looper.getMainLooper()))
+        ContextCompat.registerReceiver(
+            this,
+            screenReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        // The launcher's process has just started: with the unit after a reboot or a sleep (a new
+        // drive), or because Android had closed it to free memory in the middle of one (not a new drive).
+        val now = SystemClock.elapsedRealtime()
+        val boot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1).toLong()
+        val newBoot = boot >= 0 && boot != prefs.lastAutostartBoot
+        val uptime = SystemClock.uptimeMillis()
+        val screenOn = getSystemService(PowerManager::class.java)?.isInteractive != false
+        val clocks = "now=$now uptime=$uptime screenOff=${prefs.lastScreenOffAt} alive=${prefs.lastAliveAt}/${prefs.lastAliveUptime}"
+        prefs.lastAutostartBoot = boot
+        // Times saved before a reboot mean nothing on the new boot's clock.
+        if (newBoot) prefs.lastAutostartAt = -1L
+        reloadApps(debounce = false)
+        if (screenOn) {
+            val newDrive = DrivePolicy.coldStart(newBoot, now, uptime, prefs.lastScreenOffAt, prefs.lastAliveAt, prefs.lastAliveUptime)
+            HealthLog.add(
+                "LIFE",
+                "Start with the screen on: " + (if (newDrive) "new drive" else "same drive") + (if (newBoot) ", first since boot" else "") +
+                    " ($clocks)",
+            )
+            prefs.lastScreenOffAt = -1L
+            if (newDrive) onNewDrive()
+        } else {
+            // Started while the screen is off (some units restart the Home app as they go to sleep):
+            // nothing to show yet. Remember when the screen went off and let the wake decide.
+            screenOffAt = prefs.lastScreenOffAt.takeIf { !newBoot && it in 0..now } ?: now
+            prefs.lastScreenOffAt = screenOffAt
+            // A reboot, or a sleep the launcher wasn't running for: the screen-off seen from here
+            // may be short, so note now that the next wake starts a drive.
+            pendingNewDrive = DrivePolicy.coldStart(newBoot, now, uptime, -1L, prefs.lastAliveAt, prefs.lastAliveUptime)
+            HealthLog.add(
+                "LIFE",
+                "Start with the screen off: waiting for it to come on" + (if (pendingNewDrive) ", new drive due" else "") + " ($clocks)",
+            )
+        }
+        heartbeat.post(beat)
+    }
+
+    override fun onDestroy() {
+        Diag.detach()
+        heartbeat.removeCallbacks(beat)
+        launcherApps.unregisterCallback(packageCallback)
+        unregisterReceiver(screenReceiver)
+        super.onDestroy()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        visible = true
+        BarService.onLauncher(true)
+        BarService.ensure(applicationContext, prefs)
+        alive(SystemClock.elapsedRealtime())
+        // Whichever comes first on waking, this or the screen-on broadcast, starts the new drive.
+        handleWake()
+    }
+
+    override fun onStop() {
+        visible = false
+        BarService.onLauncher(false)
+        alive(SystemClock.elapsedRealtime())
+        super.onStop()
+    }
+
+    /**
+     * The screen is back on: a new drive after a long sleep, otherwise just carry on. If another
+     * app is in front, this waits until the launcher is shown, and by then it only still counts if
+     * that is within a few seconds of the screen coming on (see DrivePolicy.wake).
+     */
+    private fun handleWake() {
+        if (screenOffAt < 0 || !visible) return
+        // Shown while the screen is still off (the unit brought Home up as it went to sleep): that
+        // isn't the wake. Keep waiting for the screen to come on.
+        if (getSystemService(PowerManager::class.java)?.isInteractive == false) return
+        val newDrive = DrivePolicy.wake(screenOffAt, screenOnAt, SystemClock.elapsedRealtime(), pendingNewDrive)
+        pendingNewDrive = false
+        screenOffAt = -1L
+        screenOnAt = -1L
+        prefs.lastScreenOffAt = -1L
+        if (newDrive) onNewDrive()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyBars(prefs.fullscreen)
+        // Notification access may have just been granted: pick up the media sessions.
+        UnitData.refresh()
+        // If the launcher was only paused while the screen was off, there is no onStart on waking.
+        handleWake()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            applyBars(prefs.fullscreen)
+            // A last chance to notice the wake if the screen-on broadcast is slow.
+            handleWake()
+        }
+    }
+
+    /** Keys nothing on screen used (steering wheel and unit keys): Discover logs them while recording. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        Discover.onKey(event)
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+            state.screen = Screen.HOME
+            state.choosingCarplay = false
+            state.quick = false
+        }
+        openAsked(intent)
+    }
+
+    /** The bar's Quick controls can ask for Settings. Like its key there, this waits while the car moves. */
+    private fun openAsked(intent: Intent?) {
+        if (intent?.getStringExtra(EXTRA_OPEN) != OPEN_SETTINGS) return
+        intent.removeExtra(EXTRA_OPEN)
+        if (UnitData.moving) return
+        state.quick = false
+        state.choosingCarplay = false
+        state.settingsUnitTab = false
+        state.screen = Screen.SETTINGS
+    }
+
+    companion object {
+        const val EXTRA_OPEN = "io.github.hiruna_e46.imoladeck.open"
+        const val OPEN_SETTINGS = "settings"
+    }
+
+    private fun reloadApps(debounce: Boolean = true) {
+        loadJob?.cancel()
+        loadJob = lifecycleScope.launch {
+            // Installs and updates arrive as bursts of callbacks: wait for the burst to end.
+            if (debounce) delay(400)
+            state.apps = withContext(Dispatchers.IO) { AppRepo.load(applicationContext) }
+        }
+    }
+
+    /** Screens opened so far; their layers stay composed (hidden) after they are left. */
+    private val opened = hashSetOf(Screen.HOME)
+
+    @Composable
+    private fun ScreenLayer(screen: Screen, keep: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+        val on = state.screen == screen
+        if (on && screen !in opened) opened.add(screen)
+        val t by animateFloatAsState(
+            targetValue = if (on) 1f else 0f,
+            animationSpec = tween(if (on) 260 else 200, easing = if (on) FastOutSlowInEasing else FastOutLinearInEasing),
+            label = "screen",
+        )
+        val hidden by remember { derivedStateOf { state.screen != screen && t == 0f } }
+        if (screen !in opened || (!keep && hidden)) return
+        val home = screen == Screen.HOME
+        Column(
+            Modifier
+                .fillMaxSize()
+                // Fully hidden: moved off screen, so it neither draws nor takes taps.
+                .layout { m, c ->
+                    val pl = m.measure(c)
+                    layout(pl.width, pl.height) { if (hidden) pl.place(-pl.width * 4, 0) else pl.place(0, 0) }
+                }
+                .graphicsLayer {
+                    // All apps (List) opened from Home moves its own parts in and out (see AppsList).
+                    val own = screen == Screen.APPS && state.listMorph
+                    alpha = if (own) 1f else t
+                    if (!own) {
+                        if (home) {
+                            val k = 0.985f + 0.015f * t
+                            scaleX = k
+                            scaleY = k
+                        } else {
+                            translationY = (1f - t) * 12.dp.toPx()
+                        }
+                    }
+                }
+                // A screen that has just been switched to ignores touches for a moment (see tapGuard).
+                .then(if (on) Modifier.tapGuard() else Modifier)
+                .then(if (!home && on) Modifier.swallowTaps() else Modifier)
+                .padding(start = 28.dp, end = 28.dp, bottom = 28.dp),
+            content = content,
+        )
+    }
+
+    /**
+     * Full screen hides both bars. While a text field is being typed in, the navigation bar comes
+     * back, so the unit's keyboard sits above it instead of running off the bottom of the screen.
+     * The layout doesn't move: the bar is drawn over it.
+     */
+    private fun applyBars(fullscreen: Boolean, typing: Boolean = Typing.active) {
+        WindowCompat.setDecorFitsSystemWindows(window, !fullscreen)
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (fullscreen) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+            if (typing) {
+                controller.show(WindowInsetsCompat.Type.navigationBars())
+            } else {
+                controller.hide(WindowInsetsCompat.Type.navigationBars())
+            }
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    /** Asks Android to make this the Home app (Android 10+), falling back to the system Home-app screen. */
+    private fun requestHomeRole() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val rm = getSystemService(RoleManager::class.java)
+            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
+                try {
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME), 1)
+                    return
+                } catch (_: Exception) {
+                }
+            }
+        }
+        try {
+            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
+    }
+
+    /**
+     * Runs once per drive (see DrivePolicy for what counts as one). The drive starts on Home; CarPlay
+     * then opens if "Open CarPlay at start-up" is on, which it isn't unless the driver chose it.
+     * CarPlay can only be opened while the launcher is on screen, as Android allows for the Home app.
+     */
+    private fun onNewDrive() {
+        val now = SystemClock.elapsedRealtime()
+        if (prefs.lastAutostartAt in 0..now && now - prefs.lastAutostartAt < DrivePolicy.WAKE_GAP_MS) return
+        prefs.lastAutostartAt = now
+        HealthLog.add("LIFE", "New drive" + if (prefs.autostartCarplay) ", CarPlay to open" else "")
+        UnitData.onNewDrive()
+        state.sheet = null
+        state.quick = false
+        state.choosingCarplay = false
+        // CarPlay is about to open over the launcher: the questions can wait for another start.
+        state.setupDue = !prefs.autostartCarplay
+        state.screen = homeOrSetup()
+        if (prefs.autostartCarplay) {
+            lifecycleScope.launch {
+                // Gives the unit a moment to settle; openCarplay does nothing if the launcher has left the screen by then.
+                delay(2500L)
+                openCarplay()
+            }
+        }
+    }
+
+    /** Home, or the first-run questions if they are still to be offered and the car is at rest. */
+    private fun homeOrSetup(): Screen {
+        if (!state.setupDue || prefs.firstRunDone || UnitData.moving) return Screen.HOME
+        state.setupDue = false
+        return Screen.SETUP
+    }
+
+    private suspend fun openCarplay() {
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        val apps = state.apps.ifEmpty { withContext(Dispatchers.IO) { AppRepo.load(applicationContext) } }
+        // The guess only knows CarPlay apps by name; for Android the app has to have been chosen.
+        val pkg = prefs.carplayPkg.ifBlank { if (prefs.phoneType == "android") "" else AppRepo.guess(apps, "carplay")?.pkg ?: "" }
+        AppRepo.launch(this@MainActivity, pkg)
+    }
+}

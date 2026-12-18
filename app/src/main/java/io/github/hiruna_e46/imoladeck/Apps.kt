@@ -1,0 +1,188 @@
+package io.github.hiruna_e46.imoladeck
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.LauncherApps
+import android.os.Process
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import io.github.hiruna_e46.imoladeck.ui.Glyphs
+import io.github.hiruna_e46.imoladeck.ui.mix
+import kotlin.math.roundToInt
+
+/** The glyph drawn for one of the unit's main apps in place of its own icon. */
+@Immutable
+data class Face(val glyph: String)
+
+@Immutable
+class AppEntry(
+    val label: String,
+    val pkg: String,
+    val cls: String,
+    val icon: ImageBitmap?,
+    val face: Face?,
+    val role: String?,
+    val rank: Int,
+) {
+    val key: String get() = "$pkg/$cls"
+}
+
+/**
+ * The unit's "main apps", drawn with custom faces.
+ * Known package names are matched first (community-sourced for this Jancar/AC8257 firmware family and
+ * still to be confirmed on the unit), then whole words in the app's label. Labels containing an
+ * excluded word never match.
+ */
+private data class MainApp(
+    val key: String,
+    val face: Face,
+    val pkgs: List<String>,
+    val words: List<String>,
+    val exclude: List<String> = emptyList(),
+)
+
+private val MAIN_APPS = listOf(
+    MainApp(
+        "carplay",
+        Face(Glyphs.CARPLAY),
+        listOf("com.autochips.carplayapp"),
+        listOf("cplink", "carplay", "zlink", "tlink", "autokit", "carlink"),
+    ),
+    MainApp(
+        "radio",
+        Face(Glyphs.RADIO),
+        listOf("com.jancar.radio"),
+        listOf("radio", "fm"),
+        listOf("transmitter", "podcast", "internet radio"),
+    ),
+    MainApp("bluetooth", Face(Glyphs.BLUETOOTH), emptyList(), listOf("bluetooth", "bt", "dialer")),
+    MainApp("music", Face(Glyphs.NOTE), emptyList(), listOf("music", "audio player")),
+    MainApp("video", Face(Glyphs.VIDEO), emptyList(), listOf("video", "movie")),
+    MainApp("eq", Face(Glyphs.EQ), emptyList(), listOf("eq", "equalizer", "equaliser", "dsp")),
+    MainApp("files", Face(Glyphs.FILES), emptyList(), listOf("file manager", "files", "file explorer")),
+    MainApp(
+        "gallery",
+        Face(Glyphs.GALLERY),
+        emptyList(),
+        listOf("gallery", "photo", "photos", "picture", "pictures"),
+    ),
+    MainApp(
+        "vehicle",
+        Face(Glyphs.CAR),
+        emptyList(),
+        listOf("car settings", "car setting", "car info", "vehicle", "canbus"),
+    ),
+    MainApp("steering", Face(Glyphs.WHEEL), emptyList(), listOf("steering", "swc", "steering wheel")),
+    MainApp("store", Face(Glyphs.STORE), listOf("com.android.vending"), listOf("play store", "app store")),
+    MainApp("settings", Face(Glyphs.GEAR), listOf("com.android.settings"), emptyList()),
+)
+
+const val SELF_SETTINGS = "io.github.hiruna_e46.imoladeck/settings"
+
+private data class Match(val main: MainApp, val score: Int)
+
+object AppRepo {
+
+    /** The list as last loaded, for parts of the app that start without the launcher (the bar's Quick controls). */
+    @Volatile var last: List<AppEntry> = emptyList()
+        private set
+
+    /** Icon cache keyed by component and last update time, so reloads are cheap. */
+    private val iconCache = HashMap<String, ImageBitmap?>()
+
+    fun load(context: Context): List<AppEntry> {
+        val la = context.getSystemService(LauncherApps::class.java)
+        val pm = context.packageManager
+        val metrics = context.resources.displayMetrics
+        val scale = minOf(metrics.widthPixels / 1024f, metrics.heightPixels / 600f).coerceAtLeast(1f)
+        val iconPx = (44 * scale).roundToInt()
+        val activities = la.getActivityList(null, Process.myUserHandle())
+        val seen = HashSet<String>()
+        val list = ArrayList<AppEntry>()
+        for (info in activities) {
+            val pkg = info.componentName.packageName
+            val cls = info.componentName.className
+            if (pkg == context.packageName || !seen.add("$pkg/$cls")) continue
+            val label = info.label?.toString()?.takeIf { it.isNotBlank() } ?: pkg
+            val match = matchMain(label, pkg)
+            val updated = try {
+                pm.getPackageInfo(pkg, 0).lastUpdateTime
+            } catch (e: Exception) {
+                0L
+            }
+            val cacheKey = "$pkg/$cls@$updated@$iconPx"
+            val icon = synchronized(iconCache) {
+                iconCache.getOrPut(cacheKey) {
+                    try {
+                        info.getIcon(0).toBitmap(iconPx, iconPx).asImageBitmap()
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+            }
+            list += AppEntry(
+                label = label,
+                pkg = pkg,
+                cls = cls,
+                icon = icon,
+                face = match?.main?.face,
+                role = match?.main?.key,
+                rank = match?.let { MAIN_APPS.indexOf(it.main) * 100 + it.score } ?: Int.MAX_VALUE,
+            )
+        }
+        list += AppEntry(
+            label = "Launcher settings",
+            pkg = SELF_SETTINGS,
+            cls = "",
+            icon = null,
+            face = Face(Glyphs.GEAR),
+            role = "self",
+            rank = MAIN_APPS.size * 100,
+        )
+        return list.sortedWith(compareBy<AppEntry> { it.rank }.thenBy { it.label.lowercase() }).also { last = it }
+    }
+
+    /** Lower score = better match: 0 for a known package, then by the position of the matching word. */
+    private fun matchMain(label: String, pkg: String): Match? {
+        val l = label.lowercase()
+        for (main in MAIN_APPS) {
+            if (pkg in main.pkgs) return Match(main, 0)
+        }
+        for (main in MAIN_APPS) {
+            if (main.exclude.any { hasWord(l, it) }) continue
+            val i = main.words.indexOfFirst { hasWord(l, it) }
+            if (i >= 0) return Match(main, 1 + i)
+        }
+        return null
+    }
+
+    /** Whole-word match, allowing a plural "s": "file" does not match "Profile", "fm" does not match "Fmod". */
+    private fun hasWord(text: String, word: String): Boolean =
+        wordRegex.getOrPut(word) { Regex("(^|[^a-z0-9])" + Regex.escape(word) + "s?([^a-z0-9]|$)") }.containsMatchIn(text)
+
+    /** Compiled once per word, not once per app on every reload. */
+    private val wordRegex = java.util.concurrent.ConcurrentHashMap<String, Regex>()
+
+    /** Best installed app for a role ("carplay", "radio"…), used when the user has not picked one. */
+    fun guess(apps: List<AppEntry>, role: String): AppEntry? = apps.filter { it.role == role }.minByOrNull { it.rank }
+
+    fun launch(context: Context, pkg: String, cls: String? = null): Boolean {
+        if (pkg.isBlank() || pkg == SELF_SETTINGS) return false
+        val intent = if (!cls.isNullOrBlank()) {
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(ComponentName(pkg, cls))
+        } else {
+            context.packageManager.getLaunchIntentForPackage(pkg)
+        } ?: return false
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+}

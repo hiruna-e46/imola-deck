@@ -1,0 +1,27 @@
+Imola Deck: a home-screen launcher for Android head units, made for the BMW 3 Series (E46)
+Copyright 2026 hiruna-e46
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product bundles third-party components:
+
+- Barlow typeface (Regular, Medium, SemiBold)
+  Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+  Licensed under the SIL Open Font License, Version 1.1: see OFL-Barlow.txt.
+
+- Time zone reference places (app/src/main/res/raw/tz_places.txt)
+  Taken from zone.tab in the IANA Time Zone Database (https://www.iana.org/time-zones), which is
+  in the public domain. Built by tools/tz_places.py.
+
+- AndroidX and Jetpack Compose libraries (The Android Open Source Project)
+  Licensed under the Apache License, Version 2.0.
+
+- Kotlin standard library and kotlinx.coroutines (JetBrains s.r.o. and contributors)
+  Licensed under the Apache License, Version 2.0.
+
+Imola Deck is an independent, unofficial, non-commercial project. It is not affiliated with,
+endorsed by, sponsored by, or approved by Bayerische Motoren Werke AG (BMW) or any BMW Group
+company. BMW, iDrive and related names and model designations are trademarks of BMW AG and are
+used only to describe vehicle compatibility and design inspiration. Apple CarPlay and Android Auto
+are trademarks of Apple Inc. and Google LLC. Imola Deck contains no BMW software, images, icons,
+fonts or other BMW-owned assets.
