@@ -41,9 +41,9 @@ the rest carries on. Settings › Unit › This unit shows which signals have ar
 If you try it, please tell us how it went, working or not, with the
 [My unit form](https://github.com/hiruna-e46/imola-deck/issues/new?template=unit_report.yml).
 It asks for two lines from Settings › System › About Imola Deck: type them in, or attach a phone
-photo of that screen instead. That screen shows the app's version, the unit's chip and Android version and
-which car signals were seen, and nothing that identifies you or the unit. Reports are how other
-units' signals get added: they cannot be guessed.
+photo of that screen instead. That screen shows the app's version, the unit's chip and Android
+version and which car signals were seen, and nothing that identifies you or the unit. Reports
+are how other units' signals get added: they cannot be guessed.
 
 ## Screens
 
