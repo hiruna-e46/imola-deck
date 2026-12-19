@@ -29,6 +29,9 @@ This will be 0.2.0, the first public release.
   controls, Back and Home keys over other apps. It is an Android accessibility service that you
   switch on yourself. Experimental: which app draws the reverse camera differs between units, so
   check with the car parked that the bar never covers the camera before driving with it on.
+- Unit report (Settings › System): what the GitHub "My unit" form asks for, line by line in the
+  form's order, with the form's address written out. Copy it by hand or take a photo of the
+  screen. It shows no serial number, Android ID or Bluetooth/Wi-Fi address.
 - Diagnostics (Settings › System): frame timing, the last crash, a Unit check of what the
   launcher can read and do on this unit, and the Discover logger for adding support for a unit.
 

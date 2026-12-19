@@ -120,7 +120,7 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
     // The car started moving: close a sheet you could be typing in (what's typed so far is kept).
     LaunchedEffect(driving) {
         if (driving && st.sheet != null && st.sheet != Sheet.ABOUT && st.sheet != Sheet.LICENCES) {
-            val typing = st.sheet != Sheet.BAR_SETUP && st.sheet != Sheet.THIS_UNIT
+            val typing = st.sheet != Sheet.BAR_SETUP && st.sheet != Sheet.THIS_UNIT && st.sheet != Sheet.UNIT_REPORT
             st.sheet = null
             toast.show(if (typing) "Closed while driving. What you typed is kept." else "Closed while driving")
         }
@@ -246,8 +246,8 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
 
                     Sheet.BAR_SETUP -> BarSetup(onDone = { st.sheet = null })
 
-                    // Drawn over the whole screen by MainActivity: it is too tall for the space under the strip.
-                    Sheet.THIS_UNIT -> Unit
+                    // Drawn over the whole screen by MainActivity: they are too tall for the space under the strip.
+                    Sheet.THIS_UNIT, Sheet.UNIT_REPORT -> Unit
 
                     null -> Unit
                 }
@@ -462,6 +462,7 @@ private fun SystemSection(ctx: Context) {
         }
     }
     SettingRow("Diagnostics", "Frame timing, device facts, Discover logger") { ValueButton("Open") { Diag.open = true } }
+    SettingRow("Unit report", "Details for the My unit form on GitHub") { ValueButton("Open") { st.sheet = Sheet.UNIT_REPORT } }
     SettingRow("About Imola Deck", "v${versionName(ctx)} · ${socName()} · Android ${androidVersion()}") {
         ValueButton("Licences") { st.sheet = Sheet.ABOUT }
     }
@@ -474,7 +475,7 @@ private fun SystemSection(ctx: Context) {
  * The Android version from the API level. This unit's firmware reports "12" in Settings, but it
  * runs API 28, which is Android 9.
  */
-private fun androidVersion(): String = when (val api = Build.VERSION.SDK_INT) {
+internal fun androidVersion(): String = when (val api = Build.VERSION.SDK_INT) {
     26 -> "8.0"
     27 -> "8.1"
     28 -> "9"
@@ -487,12 +488,12 @@ private fun androidVersion(): String = when (val api = Build.VERSION.SDK_INT) {
     else -> "API $api"
 }
 
-private fun socName(): String {
+internal fun socName(): String {
     val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else ""
     return soc.takeIf { it.isNotBlank() && it != Build.UNKNOWN }?.uppercase() ?: Build.HARDWARE
 }
 
-private fun versionName(context: Context): String = try {
+internal fun versionName(context: Context): String = try {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
 } catch (e: Exception) {
     "?"

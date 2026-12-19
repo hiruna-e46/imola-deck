@@ -25,6 +25,9 @@ anything anywhere: no accounts, no analytics, no crash reporting, no ads.
   apps and hide for the reverse camera, the phone app and the apps you choose. See below.
 - Facts about the unit's hardware and Android build (screen, memory, processor, graphics chip)
   and frame timing, while Diagnostics is open. They are shown, not kept.
+- The unit's chip, Android version, model, firmware name, screen size in pixels and, on units
+  that report it, the CAN box's version, while the Unit report is open, for you to copy into the
+  "My unit" form yourself. They are shown, not kept or sent.
 - The Android ID, only so that it can be hidden from the logs below.
 
 ## What it keeps on the unit

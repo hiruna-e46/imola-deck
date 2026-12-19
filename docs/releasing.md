@@ -123,4 +123,5 @@ counts as not run. A bug found in the car adds a step here in the same change as
 14. The phone tile with the phone connected and not connected.
 15. My car editor: a large photo, a cut-out, and a cancelled picker.
 16. Reset all settings. The car photo, the driver side and the first-run answers stay.
-17. Diagnostics, Unit check and Discover open, record and save.
+17. Diagnostics, Unit check and Discover open, record and save. The Unit report's lines match
+    the "My unit" form and show no serial number or address.
