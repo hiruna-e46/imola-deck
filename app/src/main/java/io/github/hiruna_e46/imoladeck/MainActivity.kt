@@ -69,6 +69,7 @@ import io.github.hiruna_e46.imoladeck.ui.Sheet
 import io.github.hiruna_e46.imoladeck.ui.ThisUnitSheet
 import io.github.hiruna_e46.imoladeck.ui.Typing
 import io.github.hiruna_e46.imoladeck.ui.UnitCheckOverlay
+import io.github.hiruna_e46.imoladeck.ui.UnitReportSheet
 import io.github.hiruna_e46.imoladeck.ui.swallowTaps
 import io.github.hiruna_e46.imoladeck.ui.tapGuard
 import kotlinx.coroutines.Dispatchers
@@ -214,6 +215,8 @@ class MainActivity : ComponentActivity() {
                             }
                             // Settings › Unit › This unit, over the whole screen (Settings closes it when it is left).
                             if (state.sheet == Sheet.THIS_UNIT && state.screen == Screen.SETTINGS) ThisUnitSheet()
+                            // Settings › System › Unit report, over the whole screen for the same reason.
+                            if (state.sheet == Sheet.UNIT_REPORT && state.screen == Screen.SETTINGS) UnitReportSheet()
                             if (UnitCheck.open) UnitCheckOverlay(apps = state.apps, onDismiss = { UnitCheck.open = false })
                             if (Discover.open) DiscoverOverlay(onDismiss = { Discover.open = false })
                             if (state.choosingCarplay) CarplayChooser()
