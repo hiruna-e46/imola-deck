@@ -85,8 +85,8 @@ fun UnitReportSheet() {
     )
     val side = if (p.driverRight) "Right-hand drive" else "Left-hand drive"
     val sideFrom = when (unitRhd) {
+        null -> ", the unit doesn’t say"
         p.driverRight -> ", read from the unit"
-        null -> ""
         else -> ", set by you"
     }
 
@@ -97,7 +97,7 @@ fun UnitReportSheet() {
                 ReportLine("Imola Deck version") { Value(AnnotatedString(versionName(ctx))) }
                 ReportLine("Head unit") {
                     Value(withAdd("${socName()} · Android ${androidVersion()} (API ${Build.VERSION.SDK_INT})", "add the brand"))
-                    Detail(facts.modelLine)
+                    if (facts.modelLine.isNotEmpty()) Detail(facts.modelLine)
                     facts.canBox?.let { Detail("CAN box $it") }
                 }
                 ReportLine("Screen size and resolution") { Value(withAdd(facts.screen, "add the size in inches")) }

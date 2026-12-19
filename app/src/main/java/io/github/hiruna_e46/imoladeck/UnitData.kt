@@ -355,7 +355,8 @@ object UnitData {
 
     /**
      * The CAN box's version, as Jancar firmware reports it (on his unit "BMW-RZ-01-0001-N12"); null
-     * on a unit that doesn't say. It names the box's make and firmware, not the car or the unit.
+     * on a unit that doesn't say. It names the box's model and firmware, which can include the car's
+     * make, but not the car itself or the unit.
      */
     fun canBoxVersion(): String? = sysProp("persist.jancar.canversion")
 
