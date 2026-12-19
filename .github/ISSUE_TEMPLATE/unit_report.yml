@@ -17,10 +17,8 @@ body:
     id: unit
     attributes:
       label: Head unit
-      description: Brand or seller, and the "Head unit" line from About
+      description: Brand or seller, and the "Head unit" line from About. Leave it empty if you attach a photo of About below
       placeholder: "AutoChips AC8257 · Android 9 (API 28)"
-    validations:
-      required: true
   - type: input
     id: screen
     attributes:
@@ -39,6 +37,11 @@ body:
       label: Car signals
       description: The "Car signals" line from About, after a short drive with music playing
       placeholder: "Seen: speed, CarPlay status · Not seen yet: driver side, music"
+  - type: textarea
+    id: photo
+    attributes:
+      label: Photo of the About screen, instead of typing
+      description: Drop in a phone photo of Settings › System › About Imola Deck, taken after a short drive with music playing. It shows the version, the head unit and the car signals. Check that nothing else is in the picture.
   - type: checkboxes
     id: works
     attributes:

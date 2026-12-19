@@ -24,9 +24,26 @@ So far it has been driven in one car, an E46, on one unit:
 | CAN box | Raise, for the 3 Series 1998 to 2006 |
 | CarPlay app | CPLink |
 
-It is built for Android 8 and later and for screens up to 1280×720, but it has only been run on
-the unit above. What it reads from the car differs between units, so on another unit some
-features may stay off. If you try it, the "My unit" issue form tells us what worked.
+## Will it work on my unit?
+
+Probably as a home screen, yes, but nobody has tried: it has only been run on the unit above.
+
+It is built for Android 8 and later. Its screens have been drawn on a computer at sizes from
+800×480 to 2000×1200, ultra-wide panels included, and they fit. An upright screen works but is
+not laid out for yet. Finding your CarPlay, Android Auto and radio apps, the Music card, Now
+playing and Quick controls use standard Android, so they should not depend on the unit.
+
+What depends on the unit is what the car tells it. The car's speed, which locks Settings while
+you drive, and the "connected" line on the phone tile are read the way Jancar firmware on
+AutoChips units sends them. On a unit that sends them another way those features stay off and
+the rest carries on. Settings › Unit › This unit shows which signals have arrived.
+
+If you try it, please tell us how it went, working or not, with the
+[My unit form](https://github.com/hiruna-e46/imola-deck/issues/new?template=unit_report.yml).
+It asks for two lines from Settings › System › About Imola Deck. A phone photo of that screen
+does just as well. That screen shows the app's version, the unit's chip and Android version and
+which car signals were seen, and nothing that identifies you or the unit. Reports are how other
+units' signals get added: they cannot be guessed.
 
 ## Screens
 
