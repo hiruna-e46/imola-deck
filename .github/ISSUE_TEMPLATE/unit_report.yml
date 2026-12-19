@@ -14,17 +14,6 @@ body:
     validations:
       required: true
   - type: input
-    id: unit
-    attributes:
-      label: Head unit
-      description: Brand or seller, and the "Head unit" line from About. Leave it empty if you attach a photo of About below
-      placeholder: "AutoChips AC8257 · Android 9 (API 28)"
-  - type: input
-    id: screen
-    attributes:
-      label: Screen size and resolution
-      placeholder: "7 inch, 1024×600"
-  - type: input
     id: car
     attributes:
       label: Car and driver side
@@ -32,16 +21,38 @@ body:
     validations:
       required: true
   - type: input
+    id: screen
+    attributes:
+      label: Screen size and resolution
+      placeholder: "7 inch, 1024×600"
+  - type: dropdown
+    id: how
+    attributes:
+      label: How are you giving the unit's details?
+      description: Type the two lines from Settings › System › About Imola Deck, or attach a photo of that screen. One of the two is needed.
+      options:
+        - I typed them below
+        - I attached a photo of the About screen
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: unit
+    attributes:
+      label: Head unit (if typing)
+      description: Brand or seller, and the "Head unit" line from About
+      placeholder: "AutoChips AC8257 · Android 9 (API 28)"
+  - type: input
     id: signals
     attributes:
-      label: Car signals
+      label: Car signals (if typing)
       description: The "Car signals" line from About, after a short drive with music playing
       placeholder: "Seen: speed, CarPlay status · Not seen yet: driver side, music"
   - type: textarea
     id: photo
     attributes:
-      label: Photo of the About screen, instead of typing
-      description: Drop in a phone photo of Settings › System › About Imola Deck, taken after a short drive with music playing. It shows the version, the head unit and the car signals. Check that nothing else is in the picture.
+      label: Photo of the About screen (if not typing)
+      description: Drop in a phone photo of Settings › System › About Imola Deck, taken after a short drive with music playing. It shows the head unit and the car signals. Check that nothing else is in the picture.
   - type: checkboxes
     id: works
     attributes:
