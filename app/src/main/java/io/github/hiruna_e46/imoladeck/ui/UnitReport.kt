@@ -95,13 +95,13 @@ fun UnitReportSheet() {
             // On a small screen or at Text size › Large the lines scroll and the address stays.
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 28.dp)) {
                 ReportLine("Imola Deck version") { Value(AnnotatedString(versionName(ctx))) }
+                ReportLine("Car and driver side") { Value(withAdd(side + sideFrom, "add your car")) }
+                ReportLine("Screen size and resolution") { Value(withAdd(facts.screen, "add the size in inches")) }
                 ReportLine("Head unit") {
                     Value(withAdd("${socName()} · Android ${androidVersion()} (API ${Build.VERSION.SDK_INT})", "add the brand"))
                     if (facts.modelLine.isNotEmpty()) Detail(facts.modelLine)
                     facts.canBox?.let { Detail("CAN box $it") }
                 }
-                ReportLine("Screen size and resolution") { Value(withAdd(facts.screen, "add the size in inches")) }
-                ReportLine("Car and driver side") { Value(withAdd(side + sideFrom, "add your car")) }
                 ReportLine("Car signals", note = "since the unit came on", last = true) {
                     SignalState.values().forEach { state ->
                         val names = signals.filter { it.second == state }.map { it.first }
