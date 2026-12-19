@@ -45,6 +45,9 @@ object Glyphs {
     const val OPEN = "M14 4h6v6 M20 4l-9 9 M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"
     const val MOON = "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"
     const val CARD = "M3 6h18v12H3z M7 10h4 M7 14h10"
+
+    /** A page with a folded corner and two lines: the Unit report. */
+    const val REPORT = "M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h7"
     const val CLOCK = "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 7v5l3 2"
     const val GLOBE = "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M3 12h18 M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"
     const val PERSON = "M12 3.5a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6z M5 9l7 1.5L19 9 M12 10.5V15 M12 15l-3 6 M12 15l3 6"

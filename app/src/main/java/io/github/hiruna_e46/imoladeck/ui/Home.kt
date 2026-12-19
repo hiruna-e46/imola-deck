@@ -51,7 +51,7 @@ import io.github.hiruna_e46.imoladeck.UnitData
 enum class Screen { HOME, APPS, SETTINGS, CAR, SETUP, NOW }
 
 /** Sheets opened from Settings. */
-enum class Sheet { DEFAULT_HOME, RESET, ABOUT, LICENCES, PICK_CARPLAY, PICK_RADIO, PICK_VEHICLE, BAR_SETUP, THIS_UNIT }
+enum class Sheet { DEFAULT_HOME, RESET, ABOUT, LICENCES, PICK_CARPLAY, PICK_RADIO, PICK_VEHICLE, BAR_SETUP, THIS_UNIT, UNIT_REPORT }
 
 class LauncherState {
     var screen by mutableStateOf(Screen.HOME)

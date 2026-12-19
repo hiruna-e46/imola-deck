@@ -354,6 +354,13 @@ object UnitData {
     }
 
     /**
+     * The CAN box's version, as Jancar firmware reports it (on his unit "BMW-RZ-01-0001-N12"); null
+     * on a unit that doesn't say. It names the box's model and firmware, which can include the car's
+     * make, but not the car itself or the unit.
+     */
+    fun canBoxVersion(): String? = sysProp("persist.jancar.canversion")
+
+    /**
      * For About: which of the signals Imola Deck knows how to read have actually turned up on this
      * unit since it started. Nothing is assumed from the make of the unit or the car.
      */
