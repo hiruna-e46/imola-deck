@@ -13,7 +13,8 @@ cd "$(dirname "$0")/.."
 jar="build/tools/ktlint-cli-$VERSION-all.jar"
 if [ ! -f "$jar" ]; then
     mkdir -p build/tools
-    curl -sSfL -o "$jar.part" "https://repo1.maven.org/maven2/com/pinterest/ktlint/ktlint-cli/$VERSION/ktlint-cli-$VERSION-all.jar"
+    # Maven Central now and then answers "too many requests": try again a few times before giving up.
+    curl -sSfL --retry 5 --retry-delay 10 -o "$jar.part" "https://repo1.maven.org/maven2/com/pinterest/ktlint/ktlint-cli/$VERSION/ktlint-cli-$VERSION-all.jar"
     mv "$jar.part" "$jar"
 fi
 if command -v sha256sum >/dev/null 2>&1; then
