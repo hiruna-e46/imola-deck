@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import io.github.hiruna_e46.imoladeck.diag.HealthLog
-import io.github.hiruna_e46.imoladeck.ui.ACCENTS
+import io.github.hiruna_e46.imoladeck.ui.theme.ACCENTS
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
@@ -16,10 +16,18 @@ import kotlin.reflect.KProperty
 class Prefs(context: Context) {
     private val sp: SharedPreferences = context.getSharedPreferences("imola_deck", Context.MODE_PRIVATE)
 
+    // Before any setting is read: settings that were taken out are removed from the store, once.
+    init {
+        val gone = PrefsCleanup.keysToRemove(sp.getInt(PrefsCleanup.VERSION_KEY, 0), sp.all.keys)
+        if (gone != null) {
+            sp.edit().apply { gone.forEach { remove(it) } }.putInt(PrefsCleanup.VERSION_KEY, PrefsCleanup.VERSION).apply()
+        }
+    }
+
     /** Re-reads each setting after [resetAll]. Declared before the settings, which add to it. */
     private val resetters = mutableListOf<() -> Unit>()
 
-    var accentArgb by intPref("accent", 0xFFE8261C.toInt())
+    var accentArgb by intPref("accent", DEFAULT_ACCENT_ARGB)
     var lighting by boolPref("lighting", true)
     var gloss by boolPref("gloss", true)
     var fullscreen by boolPref("fullscreen", true)
@@ -74,14 +82,17 @@ class Prefs(context: Context) {
     var radioPkg by stringPref("radio_pkg", "")
     var vehiclePkg by stringPref("vehicle_pkg", "")
 
-    /** The maps app listed after the phone app in All apps; blank = the best guess, if any (Settings › Apps). */
-    var navPkg by stringPref("nav_pkg", "")
-
-    // All apps edits, made while parked (see AppEdits): pinned and hidden apps as "package/class"
-    // keys, one per line, and the driver's own names as key, tab, name, one per line.
-    var appPins by stringPref("app_pins", "")
-    var appHidden by stringPref("app_hidden", "")
-    var appNames by stringPref("app_names", "")
+    /**
+     * Apps opened from Imola Deck, for "your 5 most used" in All apps: one line per launch, newest
+     * last (see AppUsage). The driver's own usage, so it is not logged (no HealthLog line) and not
+     * observed by the screens: All apps reads it once each time it is opened, so nothing reorders
+     * while it is on screen. The key starts with "app_launch", which the health log also leaves out.
+     */
+    var appLaunches: String
+        get() = sp.getString(KEY_APP_LAUNCHES, "") ?: ""
+        set(value) {
+            sp.edit().putString(KEY_APP_LAUNCHES, value).apply()
+        }
 
     // My car tile: two lines of the owner's own text and their own photo (see CarPhoto).
     var carLine1 by stringPref("car_line1", "")
@@ -131,7 +142,7 @@ class Prefs(context: Context) {
 
     /**
      * Every setting back to its default, except the My car photo and text, the first-run answers and
-     * the All apps edits (pins, hidden apps and names are the driver's own work, like the photo).
+     * the apps opened so far (the most used apps in All apps, like the photo, are the driver's own).
      */
     fun resetAll() {
         val keep = setOf(
@@ -139,13 +150,16 @@ class Prefs(context: Context) {
             "last_autostart_bootcount", "last_autostart_elapsed", "last_alive_elapsed", "last_alive_uptime",
             "last_screen_off_elapsed", "driver_seeded", "day_brightness", "driver_right", "phone_type", "first_run_done",
             "bar_wanted", "bar_hide", "seen_speed", "seen_phone", "seen_lights", "signal_starts",
-            "app_pins", "app_hidden", "app_names",
+            KEY_APP_LAUNCHES, PrefsCleanup.VERSION_KEY,
         )
         sp.edit().apply { sp.all.keys.filter { it !in keep }.forEach { remove(it) } }.apply()
         resetters.forEach { it() }
     }
 
     companion object {
+        /** Starts with "app_launch": HealthLog.pref leaves every key that does out of the health log. */
+        const val KEY_APP_LAUNCHES = "app_launches"
+
         @Volatile private var shared: Prefs? = null
 
         /** The one set of settings for the whole app: the launcher, the bar and its Quick controls all read it. */
@@ -190,5 +204,33 @@ class Prefs(context: Context) {
             state.value = value
             sp.edit().putString(key, value).apply()
         }
+    }
+}
+
+/** Dash red, the default accent, as the Int the setting stores: = Palette.accentDash.toArgb() (PrefsTest checks). */
+internal val DEFAULT_ACCENT_ARGB: Int = 0xFFE8261C.toInt()
+
+/**
+ * Settings that were taken out stay in the store until removed. Each start, a store older than
+ * [VERSION] loses the keys taken out since its version, once; the version is then saved. Plain
+ * Kotlin, so it is tested on the JVM (PrefsTest).
+ */
+internal object PrefsCleanup {
+    const val VERSION_KEY = "prefs_version"
+    const val VERSION = 2
+
+    /**
+     * The keys each version took out. 2 (Dec 2026): the hidden title sheen switch (`gloss`) and the
+     * All apps edits, which "your 5 most used" replaced (the Navigation app, pins, hidden apps and
+     * the driver's own names). Old edits are ignored, not carried over.
+     */
+    private val REMOVED = mapOf(
+        2 to listOf("gloss", "nav_pkg", "app_pins", "app_hidden", "app_names"),
+    )
+
+    /** The keys of [keys] to remove from a store at [version]; null when it is up to date. */
+    fun keysToRemove(version: Int, keys: Set<String>): Set<String>? {
+        if (version >= VERSION) return null
+        return REMOVED.filterKeys { it > version }.values.flatten().filterTo(HashSet()) { it in keys }
     }
 }

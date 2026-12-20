@@ -7,12 +7,10 @@ import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.os.Process
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import io.github.hiruna_e46.imoladeck.ui.Glyphs
-import io.github.hiruna_e46.imoladeck.ui.mix
 import kotlin.math.roundToInt
 
 /** The glyph drawn for one of the unit's main apps in place of its own icon. */
@@ -28,14 +26,9 @@ class AppEntry(
     val face: Face?,
     val role: String?,
     val rank: Int,
-    /** The app's own name, kept when the driver renames it in All apps (see AppEdits). */
-    val original: String = label,
 ) {
+    /** "package/class": names the app in the launch history (AppUsage) and in the lists. */
     val key: String get() = "$pkg/$cls"
-
-    /** The same app under the driver's own name, or itself when there is none. */
-    fun named(name: String?): AppEntry =
-        if (name.isNullOrBlank() || name == label) this else AppEntry(name, pkg, cls, icon, face, role, rank, original)
 }
 
 /**
@@ -84,8 +77,9 @@ private val MAIN_APPS = listOf(
         listOf("car settings", "car setting", "car info", "vehicle", "canbus"),
     ),
     MainApp("steering", Face(Glyphs.WHEEL), emptyList(), listOf("steering", "swc", "steering wheel")),
-    // A maps app on the unit itself, listed in All apps right after the phone app (Settings › Apps ›
-    // Navigation app). Known packages first; the words are the ones these apps go by on head units.
+    // A maps app on the unit itself: one of the driving apps that fill "your 5 most used" in All apps
+    // until enough apps have been opened. Known packages first; the words are the ones these apps go
+    // by on head units.
     MainApp(
         "nav",
         Face(Glyphs.MAP),
@@ -108,6 +102,8 @@ private val MAIN_APPS = listOf(
  * Imola Deck's own Settings, as an app entry. All apps no longer lists it (Settings opens from Quick
  * controls), but the pickers still leave it out by this name.
  */
+// TODO(WP4): dead (audit Q23): no AppEntry.pkg can equal it (the load skips Imola Deck itself). Delete it
+//  with its checks in Home.kt (RoleChooser), SettingsScreen.kt (app picker) and UnitPages.kt.
 const val SELF_SETTINGS = "io.github.hiruna_e46.imoladeck/settings"
 
 private data class Match(val main: MainApp, val score: Int)
@@ -186,7 +182,7 @@ object AppRepo {
     private val wordRegex = java.util.concurrent.ConcurrentHashMap<String, Regex>()
 
     /** Best installed app for a role ("carplay", "radio"…), used when the user has not picked one. */
-    fun guess(apps: List<AppEntry>, role: String): AppEntry? = apps.filter { it.role == role }.minByOrNull { it.rank }
+    fun guess(apps: List<AppEntry>, role: String): AppEntry? = guessRole(apps, role)
 
     /** True if the unit's Home key opens Imola Deck (it is the default Home app). */
     fun isDefaultHome(context: Context): Boolean = try {
@@ -211,4 +207,19 @@ object AppRepo {
             false
         }
     }
+}
+
+/**
+ * Opens [app] and, if Android took it, counts the launch for "your 5 most used" in All apps
+ * (AppUsage). Every app the driver opens from Imola Deck goes through here: All apps, the Home
+ * tiles (through openRole), the role chooser, Now playing's Open app. CarPlay opening by itself
+ * at the start of a drive does not (MainActivity.openCarplay): the driver didn't choose it, and
+ * counting it would put the phone app first for everyone who has it on. [byPackage] opens the
+ * package's own start screen, as the Home tiles and Now playing always have, instead of the
+ * entry's activity.
+ */
+fun launchApp(context: Context, prefs: Prefs, app: AppEntry, byPackage: Boolean = false): Boolean {
+    val ok = AppRepo.launch(context, app.pkg, if (byPackage) null else app.cls)
+    if (ok) prefs.appLaunches = AppUsage.record(prefs.appLaunches, app.key, System.currentTimeMillis())
+    return ok
 }

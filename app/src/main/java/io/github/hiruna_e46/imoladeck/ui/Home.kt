@@ -48,8 +48,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.hiruna_e46.imoladeck.AppEntry
 import io.github.hiruna_e46.imoladeck.AppRepo
+import io.github.hiruna_e46.imoladeck.Prefs
 import io.github.hiruna_e46.imoladeck.SELF_SETTINGS
 import io.github.hiruna_e46.imoladeck.UnitData
+import io.github.hiruna_e46.imoladeck.launchApp
 
 enum class Screen { HOME, APPS, SETTINGS, CAR, SETUP, NOW }
 
@@ -61,7 +63,6 @@ enum class Sheet {
     LICENCES,
     PICK_CARPLAY,
     PICK_RADIO,
-    PICK_NAV,
     PICK_VEHICLE,
     BAR_SETUP,
     THIS_UNIT,
@@ -83,12 +84,6 @@ class LauncherState {
      * (Android phones) hasn't been chosen yet. Null when none is open.
      */
     var choosingRole by mutableStateOf<String?>(null)
-
-    /** True while All apps is being edited (pin, hide, rename). Parked only. */
-    var editingApps by mutableStateOf(false)
-
-    /** The app whose Rename sheet is open in All apps. */
-    var renaming by mutableStateOf<AppEntry?>(null)
 
     /**
      * What is being opened: a Home tile's role or an All apps row's key, from the tap until Imola
@@ -192,10 +187,15 @@ const val OPENING_GIVE_UP_MS = 10_000L
 
 val LocalLauncher = staticCompositionLocalOf<LauncherState> { error("LauncherState not provided") }
 
-/** Opens the app chosen for a role, or the best guess; returns false if none is installed. */
+/**
+ * Opens the app chosen for a role, or the best guess; returns false if it didn't open (a chosen app
+ * that has gone is not swapped for the guess: the tile offers the chooser instead). A launch counts
+ * toward "your 5 most used" in All apps, for the app's entry in the list.
+ */
 fun openRole(context: Context, chosen: String, apps: List<AppEntry>, key: String): Boolean {
     val pkg = chosen.ifBlank { AppRepo.guess(apps, key)?.pkg ?: "" }
-    return AppRepo.launch(context, pkg)
+    val entry = apps.firstOrNull { it.pkg == pkg } ?: return AppRepo.launch(context, pkg)
+    return launchApp(context, Prefs.get(context), entry, byPackage = true)
 }
 
 fun roleLabel(chosen: String, apps: List<AppEntry>, key: String): String? {
@@ -468,7 +468,7 @@ fun RoleChooser(role: String) {
                             .tap(app.label) {
                                 if (radio) p.radioPkg = app.pkg else p.carplayPkg = app.pkg
                                 st.choosingRole = null
-                                if (AppRepo.launch(ctx, app.pkg, app.cls)) st.startOpening(role, app.label)
+                                if (launchApp(ctx, p, app)) st.startOpening(role, app.label)
                             }
                             .padding(horizontal = 22.dp),
                         verticalAlignment = Alignment.CenterVertically,

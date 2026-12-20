@@ -37,10 +37,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.hiruna_e46.imoladeck.AppRepo
 import io.github.hiruna_e46.imoladeck.NowPlaying
 import io.github.hiruna_e46.imoladeck.Radios
 import io.github.hiruna_e46.imoladeck.UnitData
+import io.github.hiruna_e46.imoladeck.launchApp
 import kotlinx.coroutines.delay
 
 /**
@@ -78,7 +78,7 @@ fun ColumnScope.NowPlayingScreen() {
         end = {
             if (app != null) {
                 Row(
-                    Modifier.height(84.dp).tap("Open ${app.label}") { AppRepo.launch(ctx, app.pkg) }.padding(horizontal = 18.dp),
+                    Modifier.height(84.dp).tap("Open ${app.label}") { launchApp(ctx, p, app, true) }.padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {

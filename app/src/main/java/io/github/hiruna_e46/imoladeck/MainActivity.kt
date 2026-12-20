@@ -68,7 +68,6 @@ import io.github.hiruna_e46.imoladeck.ui.PAGE_BAR
 import io.github.hiruna_e46.imoladeck.ui.PAGE_HOME
 import io.github.hiruna_e46.imoladeck.ui.PAGE_MUSIC
 import io.github.hiruna_e46.imoladeck.ui.QuickControls
-import io.github.hiruna_e46.imoladeck.ui.RenameSheet
 import io.github.hiruna_e46.imoladeck.ui.RoleChooser
 import io.github.hiruna_e46.imoladeck.ui.Screen
 import io.github.hiruna_e46.imoladeck.ui.SettingsScreen
@@ -195,14 +194,6 @@ class MainActivity : ComponentActivity() {
                 state.note = null
             }
             LaunchedEffect(state.reloadAsked) { if (state.reloadAsked > 0) reloadApps(debounce = false) }
-            // Editing All apps is set-up, so it is parked only, like Settings. What was changed is already saved.
-            LaunchedEffect(UnitData.moving) {
-                if (UnitData.moving && state.editingApps) {
-                    state.editingApps = false
-                    state.renaming = null
-                    state.say("Closed while driving. Your changes are kept.")
-                }
-            }
             LaunchedEffect(prefs.nightMode, UnitData.headlights) {
                 Night.load(applicationContext)
                 while (true) {
@@ -214,11 +205,9 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = true) {
                     when {
                         UnitCheck.open -> UnitCheck.open = false
-                        state.renaming != null -> state.renaming = null
                         state.quick -> state.quick = false
                         state.sheet != null -> state.sheet = null
                         state.choosingRole != null -> state.choosingRole = null
-                        state.editingApps -> state.editingApps = false
                         state.screen == Screen.APPS -> state.goHome(prefs.appsLayout == "list")
                         else -> state.screen = Screen.HOME
                     }
@@ -262,7 +251,6 @@ class MainActivity : ComponentActivity() {
                             if (UnitCheck.open) UnitCheckOverlay(apps = state.apps, onDismiss = { UnitCheck.open = false })
                             if (Discover.open) DiscoverOverlay(onDismiss = { Discover.open = false })
                             state.choosingRole?.let { RoleChooser(it) }
-                            state.renaming?.let { RenameSheet(it) }
                             Toast(state.note, Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp))
                         }
                     }
@@ -412,8 +400,6 @@ class MainActivity : ComponentActivity() {
             state.screen = Screen.HOME
             state.choosingRole = null
             state.quick = false
-            state.editingApps = false
-            state.renaming = null
         }
         openAsked(intent)
     }
@@ -559,8 +545,6 @@ class MainActivity : ComponentActivity() {
         state.sheet = null
         state.quick = false
         state.choosingRole = null
-        state.editingApps = false
-        state.renaming = null
         state.setupPages.clear()
         // CarPlay is about to open over the launcher: the questions can wait for another start.
         state.setupDue = !prefs.autostartCarplay
@@ -586,6 +570,8 @@ class MainActivity : ComponentActivity() {
         val apps = state.apps.ifEmpty { withContext(Dispatchers.IO) { AppRepo.load(applicationContext) } }
         // The guess only knows CarPlay apps by name; for Android the app has to have been chosen.
         val pkg = prefs.carplayPkg.ifBlank { if (prefs.phoneType == "android") "" else AppRepo.guess(apps, "carplay")?.pkg ?: "" }
+        // Not launchApp: opening by itself is not the driver's choice, so it does not count toward
+        // "your 5 most used" in All apps (it would put the phone app first for everyone who has it on).
         AppRepo.launch(this@MainActivity, pkg)
     }
 }
