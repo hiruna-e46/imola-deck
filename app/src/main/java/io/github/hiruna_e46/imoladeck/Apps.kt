@@ -10,7 +10,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
+import io.github.hiruna_e46.imoladeck.diag.HealthLog
 import io.github.hiruna_e46.imoladeck.ui.Glyphs
+import io.github.hiruna_e46.imoladeck.ui.RING_ICON_SCALE
+import io.github.hiruna_e46.imoladeck.ui.theme.Dims
+import java.text.Collator
 import kotlin.math.roundToInt
 
 /** The glyph drawn for one of the unit's main apps in place of its own icon. */
@@ -114,15 +118,26 @@ object AppRepo {
     @Volatile var last: List<AppEntry> = emptyList()
         private set
 
-    /** Icon cache keyed by component and last update time, so reloads are cheap. */
+    /**
+     * Icon cache keyed by component, last update time and size, so reloads are cheap. Each load keeps
+     * only the icons it used: an updated or removed app's old icon is let go.
+     */
     private val iconCache = HashMap<String, ImageBitmap?>()
+
+    /**
+     * The largest an app's own icon is drawn, in dp: on the tall Cards ring (ring glyph x
+     * [RING_ICON_SCALE]); the AppFace draws it smaller ([Dims.appfaceIcon]). Decoded at this size,
+     * so it is never drawn larger than decoded.
+     */
+    private val ICON_DP = maxOf(Dims.appfaceIcon.value, Dims.ringGlyphCard.value * RING_ICON_SCALE)
 
     fun load(context: Context): List<AppEntry> {
         val la = context.getSystemService(LauncherApps::class.java)
         val pm = context.packageManager
         val metrics = context.resources.displayMetrics
         val scale = minOf(metrics.widthPixels / 1024f, metrics.heightPixels / 600f).coerceAtLeast(1f)
-        val iconPx = (44 * scale).roundToInt()
+        val iconPx = (ICON_DP * scale).roundToInt()
+        val used = HashSet<String>()
         val activities = la.getActivityList(null, Process.myUserHandle())
         val seen = HashSet<String>()
         val list = ArrayList<AppEntry>()
@@ -138,6 +153,7 @@ object AppRepo {
                 0L
             }
             val cacheKey = "$pkg/$cls@$updated@$iconPx"
+            used += cacheKey
             val icon = synchronized(iconCache) {
                 iconCache.getOrPut(cacheKey) {
                     try {
@@ -157,7 +173,10 @@ object AppRepo {
                 rank = match?.let { MAIN_APPS.indexOf(it.main) * 100 + it.score } ?: Int.MAX_VALUE,
             )
         }
-        return list.sortedWith(compareBy<AppEntry> { it.rank }.thenBy { it.label.lowercase() }).also { last = it }
+        synchronized(iconCache) { iconCache.keys.retainAll(used) }
+        // By role, then by name in the unit's own alphabet (accents and case do not split the order).
+        val collator = Collator.getInstance().apply { strength = Collator.SECONDARY }
+        return list.sortedWith(compareBy<AppEntry> { it.rank }.then(compareBy<AppEntry, String>(collator) { it.label })).also { last = it }
     }
 
     /** Lower score = better match: 0 for a known package, then by the position of the matching word. */
@@ -204,6 +223,8 @@ object AppRepo {
             context.startActivity(intent)
             true
         } catch (e: Exception) {
+            // Why it didn't open (not found, not allowed) is what a unit report needs. Package names only.
+            HealthLog.error("Open $pkg", e)
             false
         }
     }
