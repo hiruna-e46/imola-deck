@@ -22,6 +22,9 @@ object Glyphs {
     const val LOCK = "M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3"
     const val CLOSE = "M6 6l12 12 M18 6L6 18"
     const val UNDO = "M9 7L4.5 11.5L9 16 M4.5 11.5h10a5 5 0 0 1 0 10h-3"
+
+    /** Read again: a circular arrow, for Refresh in Diagnostics and Read again in Unit check. */
+    const val REFRESH = "M20 12a8 8 0 1 1-2.34-5.66L20 9 M20 4v5h-5"
     const val INFO = "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 11v6 M12 7.6v0.4"
     const val CHECK = "M5 12.5l4.5 4.5L19 7.5"
     const val ENGINE = "M4 10h3l2-3h6v3h3v8h-3l-2 2H9l-2-3H4z M18 12h2v4h-2"
