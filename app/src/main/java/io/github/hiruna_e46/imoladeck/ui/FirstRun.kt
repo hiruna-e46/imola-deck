@@ -106,7 +106,7 @@ fun ColumnScope.FirstRunScreen(openPages: (List<String>) -> Unit) {
     BackHandler(enabled = st.screen == Screen.SETUP && st.choosingRole == null) { if (step > 0) step-- }
 
     // No top strip here: there is nowhere else to go yet. The third screen starts higher, for its cards.
-    Spacer(Modifier.height(if (step == 2) 48.dp else 84.dp))
+    Spacer(Modifier.height(if (step == 2) 28.dp else 84.dp))
     Column(
         Modifier.weight(1f).fillMaxWidth(),
         verticalArrangement = Arrangement.Center,
@@ -200,14 +200,14 @@ const val PAGE_MUSIC = "music"
 const val PAGE_BAR = "bar"
 
 /** What the third first-run screen can switch on. */
-private enum class Finish(val title: String, val icon: String) {
-    HOME("Open with the Home key", Glyphs.HOME_OUTLINE),
-    MUSIC("Show what’s playing", Glyphs.NOTE),
-    BAR("Bar in other apps", Glyphs.CARD),
+private enum class Finish(val title: String, val detail: String, val icon: String) {
+    HOME("Open with the Home key", "Makes the unit’s Home key bring you back here.", Glyphs.HOME_OUTLINE),
+    MUSIC("Show what’s playing", "Shows the song from any music app on Home.", Glyphs.NOTE),
+    BAR("Bar in other apps", "A slim bar with Back, Home and the clock over other apps.", Glyphs.CARD),
 }
 
 /**
- * One thing to switch on: its picture, its name and a switch at the bottom. The whole card is the
+ * One thing to switch on: its picture, its name, one sentence on what it does and a switch at the bottom. The whole card is the
  * touch target, so the switch doesn't have to be hit exactly.
  */
 @Composable
@@ -216,7 +216,7 @@ private fun RowScope.FinishCard(f: Finish, on: Boolean, onChange: (Boolean) -> U
     Box(
         Modifier
             .weight(1f)
-            .height(256.dp)
+            .height(296.dp)
             .clip(shape)
             .background(Color.White.copy(alpha = if (on) 0.07f else 0.04f))
             .border(1.dp, Color.White.copy(alpha = if (on) 0.18f else 0.10f), shape)
@@ -226,12 +226,18 @@ private fun RowScope.FinishCard(f: Finish, on: Boolean, onChange: (Boolean) -> U
         Column(
             Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Glyph(f.icon, 64.dp, if (on) Ink.soft else Ink.sec, stroke = 1.4f)
             BasicText(
                 f.title,
                 style = ts(26, FontWeight.Medium, if (on) Ink.bright else Ink.text).copy(textAlign = TextAlign.Center),
+                maxLines = 2,
+            )
+            // One sentence under the title: the title alone does not say what it does (his note, 20 Dec).
+            BasicText(
+                f.detail,
+                style = ts(20, color = Ink.sec).copy(textAlign = TextAlign.Center),
                 maxLines = 2,
             )
             Toggle(on, onChange)
