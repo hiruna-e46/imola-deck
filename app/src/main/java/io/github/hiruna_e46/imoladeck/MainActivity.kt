@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -53,7 +54,6 @@ import io.github.hiruna_e46.imoladeck.diag.UnitCheck
 import io.github.hiruna_e46.imoladeck.ui.AppsScreen
 import io.github.hiruna_e46.imoladeck.ui.Backdrop
 import io.github.hiruna_e46.imoladeck.ui.CarEditor
-import io.github.hiruna_e46.imoladeck.ui.CarplayChooser
 import io.github.hiruna_e46.imoladeck.ui.DesignScale
 import io.github.hiruna_e46.imoladeck.ui.DiscoverOverlay
 import io.github.hiruna_e46.imoladeck.ui.FirstRunScreen
@@ -62,11 +62,19 @@ import io.github.hiruna_e46.imoladeck.ui.LauncherState
 import io.github.hiruna_e46.imoladeck.ui.LocalLauncher
 import io.github.hiruna_e46.imoladeck.ui.LocalPrefs
 import io.github.hiruna_e46.imoladeck.ui.NowPlayingScreen
+import io.github.hiruna_e46.imoladeck.ui.OPENING_GIVE_UP_MS
+import io.github.hiruna_e46.imoladeck.ui.OPENING_SHOW_MS
+import io.github.hiruna_e46.imoladeck.ui.PAGE_BAR
+import io.github.hiruna_e46.imoladeck.ui.PAGE_HOME
+import io.github.hiruna_e46.imoladeck.ui.PAGE_MUSIC
 import io.github.hiruna_e46.imoladeck.ui.QuickControls
+import io.github.hiruna_e46.imoladeck.ui.RenameSheet
+import io.github.hiruna_e46.imoladeck.ui.RoleChooser
 import io.github.hiruna_e46.imoladeck.ui.Screen
 import io.github.hiruna_e46.imoladeck.ui.SettingsScreen
 import io.github.hiruna_e46.imoladeck.ui.Sheet
 import io.github.hiruna_e46.imoladeck.ui.ThisUnitSheet
+import io.github.hiruna_e46.imoladeck.ui.Toast
 import io.github.hiruna_e46.imoladeck.ui.Typing
 import io.github.hiruna_e46.imoladeck.ui.UnitCheckOverlay
 import io.github.hiruna_e46.imoladeck.ui.UnitReportSheet
@@ -170,6 +178,31 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(prefs.firstRunDone, UnitData.moving, state.screen) {
                 if (state.screen == Screen.SETUP && (prefs.firstRunDone || UnitData.moving)) state.screen = Screen.HOME
             }
+            // An app was tapped: say "Opening…" if it is slow to come up, and give up after a while.
+            // Imola Deck leaving the screen (onPause) ends it before either.
+            LaunchedEffect(state.opening, state.openingSerial) {
+                if (state.opening == null) return@LaunchedEffect
+                delay(OPENING_SHOW_MS)
+                state.openingShown = true
+                delay(OPENING_GIVE_UP_MS - OPENING_SHOW_MS)
+                state.say("${state.openingLabel} didn’t open. Try again.")
+                state.opening = null
+                state.openingShown = false
+            }
+            LaunchedEffect(state.noteSerial) {
+                if (state.note == null) return@LaunchedEffect
+                delay(2600)
+                state.note = null
+            }
+            LaunchedEffect(state.reloadAsked) { if (state.reloadAsked > 0) reloadApps(debounce = false) }
+            // Editing All apps is set-up, so it is parked only, like Settings. What was changed is already saved.
+            LaunchedEffect(UnitData.moving) {
+                if (UnitData.moving && state.editingApps) {
+                    state.editingApps = false
+                    state.renaming = null
+                    state.say("Closed while driving. Your changes are kept.")
+                }
+            }
             LaunchedEffect(prefs.nightMode, UnitData.headlights) {
                 Night.load(applicationContext)
                 while (true) {
@@ -181,9 +214,11 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = true) {
                     when {
                         UnitCheck.open -> UnitCheck.open = false
+                        state.renaming != null -> state.renaming = null
                         state.quick -> state.quick = false
                         state.sheet != null -> state.sheet = null
-                        state.choosingCarplay -> state.choosingCarplay = false
+                        state.choosingRole != null -> state.choosingRole = null
+                        state.editingApps -> state.editingApps = false
                         state.screen == Screen.APPS -> state.goHome(prefs.appsLayout == "list")
                         else -> state.screen = Screen.HOME
                     }
@@ -200,7 +235,14 @@ class MainActivity : ComponentActivity() {
                             ScreenLayer(Screen.APPS) { AppsScreen() }
                             ScreenLayer(Screen.SETTINGS) { SettingsScreen(onRequestHome = ::requestHomeRole) }
                             ScreenLayer(Screen.CAR, keep = false) { CarEditor() }
-                            ScreenLayer(Screen.SETUP, keep = false) { FirstRunScreen() }
+                            ScreenLayer(Screen.SETUP, keep = false) {
+                                FirstRunScreen(openPages = { pages ->
+                                    state.setupPages.clear()
+                                    state.setupPages.addAll(pages)
+                                    state.setupPagesAt = SystemClock.elapsedRealtime()
+                                    nextSetupPage()
+                                })
+                            }
                             ScreenLayer(Screen.NOW, keep = false) { NowPlayingScreen() }
                             if (state.quick) {
                                 QuickControls(
@@ -219,7 +261,9 @@ class MainActivity : ComponentActivity() {
                             if (state.sheet == Sheet.UNIT_REPORT && state.screen == Screen.SETTINGS) UnitReportSheet()
                             if (UnitCheck.open) UnitCheckOverlay(apps = state.apps, onDismiss = { UnitCheck.open = false })
                             if (Discover.open) DiscoverOverlay(onDismiss = { Discover.open = false })
-                            if (state.choosingCarplay) CarplayChooser()
+                            state.choosingRole?.let { RoleChooser(it) }
+                            state.renaming?.let { RenameSheet(it) }
+                            Toast(state.note, Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp))
                         }
                     }
                 }
@@ -316,9 +360,31 @@ class MainActivity : ComponentActivity() {
         if (newDrive) onNewDrive()
     }
 
+    override fun onPause() {
+        // Something else came to the front: what was being opened has opened.
+        state.opening = null
+        state.openingShown = false
+        setupJob?.cancel()
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
         applyBars(prefs.fullscreen)
+        state.resumes++
+        // Back from one of Android's pages after the first run: open the next one, after a moment on Home.
+        // Never while moving, and not if the first run was minutes ago (the driver left the pages).
+        if (state.setupPages.isNotEmpty()) {
+            if (UnitData.moving || SystemClock.elapsedRealtime() - state.setupPagesAt > SETUP_PAGES_MAX_MS) {
+                state.setupPages.clear()
+            } else {
+                setupJob?.cancel()
+                setupJob = lifecycleScope.launch {
+                    delay(600)
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nextSetupPage()
+                }
+            }
+        }
         // Notification access may have just been granted: pick up the media sessions.
         UnitData.refresh()
         // If the launcher was only paused while the screen was off, there is no onStart on waking.
@@ -344,8 +410,10 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
             state.screen = Screen.HOME
-            state.choosingCarplay = false
+            state.choosingRole = null
             state.quick = false
+            state.editingApps = false
+            state.renaming = null
         }
         openAsked(intent)
     }
@@ -356,7 +424,7 @@ class MainActivity : ComponentActivity() {
         intent.removeExtra(EXTRA_OPEN)
         if (UnitData.moving) return
         state.quick = false
-        state.choosingCarplay = false
+        state.choosingRole = null
         state.settingsUnitTab = false
         state.screen = Screen.SETTINGS
     }
@@ -387,7 +455,9 @@ class MainActivity : ComponentActivity() {
             animationSpec = tween(if (on) 260 else 200, easing = if (on) FastOutSlowInEasing else FastOutLinearInEasing),
             label = "screen",
         )
-        val hidden by remember { derivedStateOf { state.screen != screen && t == 0f } }
+        // All apps stays in place through the List's exit, after Home has become the screen: the
+        // dial is still landing on Home's ring.
+        val hidden by remember { derivedStateOf { state.screen != screen && t == 0f && !(screen == Screen.APPS && state.closingList) } }
         if (screen !in opened || (!keep && hidden)) return
         val home = screen == Screen.HOME
         Column(
@@ -399,8 +469,9 @@ class MainActivity : ComponentActivity() {
                     layout(pl.width, pl.height) { if (hidden) pl.place(-pl.width * 4, 0) else pl.place(0, 0) }
                 }
                 .graphicsLayer {
-                    // All apps (List) opened from Home moves its own parts in and out (see AppsList).
-                    val own = screen == Screen.APPS && state.listMorph
+                    // All apps (List) opened from Home moves its own parts in and out (see AppsList),
+                    // to the end of its exit, also once Home has become the screen.
+                    val own = screen == Screen.APPS && (state.listMorph || state.closingList)
                     alpha = if (own) 1f else t
                     if (!own) {
                         if (home) {
@@ -441,6 +512,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The wait before the next of the first run's pages opens; cancelled if Imola Deck leaves again. */
+    private var setupJob: Job? = null
+
+    /** Opens the next of Android's pages the first run asked for (see FirstRunScreen). */
+    private fun nextSetupPage() {
+        val page = state.setupPages.removeFirstOrNull() ?: return
+        when (page) {
+            PAGE_HOME -> requestHomeRole()
+            PAGE_MUSIC -> if (!Discover.openNotificationAccess(this)) nextSetupPage()
+            PAGE_BAR -> BarService.openAccessibility(this)
+        }
+    }
+
     /** Asks Android to make this the Home app (Android 10+), falling back to the system Home-app screen. */
     private fun requestHomeRole() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -474,7 +558,10 @@ class MainActivity : ComponentActivity() {
         UnitData.onNewDrive()
         state.sheet = null
         state.quick = false
-        state.choosingCarplay = false
+        state.choosingRole = null
+        state.editingApps = false
+        state.renaming = null
+        state.setupPages.clear()
         // CarPlay is about to open over the launcher: the questions can wait for another start.
         state.setupDue = !prefs.autostartCarplay
         state.screen = homeOrSetup()
@@ -502,3 +589,6 @@ class MainActivity : ComponentActivity() {
         AppRepo.launch(this@MainActivity, pkg)
     }
 }
+
+/** A first-run page queue older than this is dropped rather than opened unasked. */
+private const val SETUP_PAGES_MAX_MS = 3 * 60_000L

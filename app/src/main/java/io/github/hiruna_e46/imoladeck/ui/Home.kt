@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,7 +36,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -51,7 +54,19 @@ import io.github.hiruna_e46.imoladeck.UnitData
 enum class Screen { HOME, APPS, SETTINGS, CAR, SETUP, NOW }
 
 /** Sheets opened from Settings. */
-enum class Sheet { DEFAULT_HOME, RESET, ABOUT, LICENCES, PICK_CARPLAY, PICK_RADIO, PICK_VEHICLE, BAR_SETUP, THIS_UNIT, UNIT_REPORT }
+enum class Sheet {
+    DEFAULT_HOME,
+    RESET,
+    ABOUT,
+    LICENCES,
+    PICK_CARPLAY,
+    PICK_RADIO,
+    PICK_NAV,
+    PICK_VEHICLE,
+    BAR_SETUP,
+    THIS_UNIT,
+    UNIT_REPORT,
+}
 
 class LauncherState {
     var screen by mutableStateOf(Screen.HOME)
@@ -63,11 +78,69 @@ class LauncherState {
      */
     var setupDue = true
 
-    /** True while the "Choose the CarPlay app" (or phone app) sheet is open: the app couldn't be found, or hasn't been chosen yet. */
-    var choosingCarplay by mutableStateOf(false)
+    /**
+     * The role whose app chooser is open ("carplay" or "radio"): its app couldn't be opened, or
+     * (Android phones) hasn't been chosen yet. Null when none is open.
+     */
+    var choosingRole by mutableStateOf<String?>(null)
+
+    /** True while All apps is being edited (pin, hide, rename). Parked only. */
+    var editingApps by mutableStateOf(false)
+
+    /** The app whose Rename sheet is open in All apps. */
+    var renaming by mutableStateOf<AppEntry?>(null)
+
+    /**
+     * What is being opened: a Home tile's role or an All apps row's key, from the tap until Imola
+     * Deck leaves the screen (MainActivity.onPause). [openingShown] turns on if that takes longer
+     * than [OPENING_SHOW_MS], so a fast app never flashes "Opening…".
+     */
+    var opening by mutableStateOf<String?>(null)
+    var openingLabel = ""
+    var openingShown by mutableStateOf(false)
+
+    /** Bumped by every tap that opens something, so a second tap on the same tile starts the timing again. */
+    var openingSerial by mutableIntStateOf(0)
+
+    fun startOpening(key: String, label: String) {
+        openingLabel = label
+        openingShown = false
+        opening = key
+        openingSerial++
+    }
+
+    /** True while [key] has been opening for long enough to say so. */
+    fun showsOpening(key: String): Boolean = opening == key && openingShown
+
+    /** A short note at the bottom of the launcher ("Video didn't open…"). [noteSerial] restarts its timer. */
+    var note by mutableStateOf<String?>(null)
+    var noteSerial by mutableIntStateOf(0)
+
+    fun say(text: String) {
+        note = text
+        noteSerial++
+    }
+
+    /** Android pages still to open after the first run's Done, one each time Imola Deck is back in front. */
+    val setupPages = mutableListOf<String>()
+
+    /** When the first run asked for [setupPages] (elapsedRealtime). A queue older than a few minutes is dropped. */
+    var setupPagesAt = 0L
+
+    /** Bumped each time the launcher comes back to the front, so states read from Android are read again. */
+    var resumes by mutableIntStateOf(0)
+
+    /** Bumped to ask MainActivity for a fresh app list (an app that wouldn't open may have been removed). */
+    var reloadAsked by mutableIntStateOf(0)
 
     /** Centre of the All apps ring on Home, in root pixels: where the List dial glides from and back to. */
     var ringOnHome: Offset? = null
+
+    /**
+     * Where Home's All apps ring is laid out. Read again when All apps opens: a position recorded
+     * while Home was still scaling in (0.985 to 1) would land the dial a few pixels off the ring.
+     */
+    var ringCoords: LayoutCoordinates? = null
 
     /** The Home ⇄ List dial move: 0 = the dial sits on Home's All apps ring, 1 = settled in the List. */
     var listMotion by mutableFloatStateOf(1f)
@@ -89,6 +162,7 @@ class LauncherState {
 
     /** All apps from Home; the List layout plays the dial move. */
     fun openApps(listLayout: Boolean) {
+        ringCoords?.takeIf { it.isAttached }?.let { ringOnHome = it.boundsInRoot().center }
         listMorph = listLayout && ringOnHome != null
         // Set before the first frame, so the List never shows settled for a frame before it moves.
         listMotion = if (listMorph) 0f else 1f
@@ -109,6 +183,12 @@ class LauncherState {
 object Typing {
     var active by mutableStateOf(false)
 }
+
+/** How long an app may take to come up before its tile or row says "Opening…" (see LauncherState.opening). */
+const val OPENING_SHOW_MS = 700L
+
+/** How long after the tap an app counts as not having opened at all. */
+const val OPENING_GIVE_UP_MS = 10_000L
 
 val LocalLauncher = staticCompositionLocalOf<LauncherState> { error("LauncherState not provided") }
 
@@ -148,7 +228,16 @@ fun ColumnScope.HomeScreen() {
                     // is playing can be opened from there, if it has a screen of its own.
                     MusicTile { st.screen = Screen.NOW }
                 } else {
-                    Column { SmallTile("Radio", Glyphs.RADIO) { openRole(ctx, p.radioPkg, st.apps, "radio") } }
+                    Column {
+                        SmallTile("Radio", Glyphs.RADIO, opening = st.showsOpening("radio")) {
+                            // Not installed any more, or renamed: pick its app, instead of a tap that does nothing.
+                            if (openRole(ctx, p.radioPkg, st.apps, "radio")) {
+                                st.startOpening("radio", "Radio")
+                            } else {
+                                st.choosingRole = "radio"
+                            }
+                        }
+                    }
                 }
             }
             SmallTile("All apps", Glyphs.APPS, ringAnchor = true) { st.openApps(p.appsLayout == "list") }
@@ -159,7 +248,11 @@ fun ColumnScope.HomeScreen() {
             // The unit's CarPlay app is found by name. For Android, ask once which app it is (the
             // choice is kept), since units name their phone apps in many ways.
             val ask = p.phoneType == "android" && p.carplayPkg.isBlank()
-            if (ask || !openRole(ctx, p.carplayPkg, st.apps, "carplay")) st.choosingCarplay = true
+            if (ask || !openRole(ctx, p.carplayPkg, st.apps, "carplay")) {
+                st.choosingRole = "carplay"
+            } else {
+                st.startOpening("carplay", phoneShort(p))
+            }
         }) {
             val line = 36.dp
             Column(
@@ -175,7 +268,9 @@ fun ColumnScope.HomeScreen() {
                     BasicText(
                         // Only CarPlay reports its connection, so only an iPhone tile can say "Not connected",
                         // and only on a unit that has ever reported it: with no report the line stays empty.
-                        if (connected) {
+                        if (st.showsOpening("carplay")) {
+                            "Opening…"
+                        } else if (connected) {
                             "Connected · ${UnitData.phoneName}"
                         } else if (p.phoneType == "iphone" &&
                             p.seenPhone
@@ -214,19 +309,40 @@ fun ColumnScope.HomeScreen() {
 }
 
 @Composable
-private fun ColumnScope.SmallTile(label: String, icon: String, ringAnchor: Boolean = false, onOpen: () -> Unit) {
+private fun ColumnScope.SmallTile(label: String, icon: String, ringAnchor: Boolean = false, opening: Boolean = false, onOpen: () -> Unit) {
     val st = LocalLauncher.current
     Tile(label, icon, primary = false, modifier = Modifier.weight(1f).fillMaxWidth(), kind = TitleKind.SMALL_TILE, onOpen = onOpen) {
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(
                 // Recorded only while Home is on screen (a hidden page is parked off screen).
                 if (ringAnchor) {
-                    Modifier.onGloballyPositioned { if (st.screen == Screen.HOME) st.ringOnHome = it.boundsInRoot().center }
+                    Modifier
+                        // Kept, and read when All apps opens (see openApps). Never during the List's exit:
+                        // Home is scaling in then, and the dial is still flying to the spot taken at opening.
+                        .onGloballyPositioned {
+                            if (st.screen == Screen.HOME && !st.closingList) {
+                                st.ringCoords = it
+                                st.ringOnHome = it.boundsInRoot().center
+                            }
+                        }
+                        // Out of sight while the List's dial lands on it, then back in the same frame
+                        // the dial goes: the two are drawn alike, so the swap does not show.
+                        .graphicsLayer { if (st.closingList) alpha = 0f }
                 } else {
                     Modifier
                 },
             ) {
-                ChromeRing(icon, 104.dp, 40.dp, lit = false)
+                // Opening: the ring's arc lights up and a line says so, until the app is in front.
+                ChromeRing(icon, 104.dp, 40.dp, lit = opening)
+            }
+            if (opening) {
+                // In the 30 dp left under the centred ring, so the ring never moves.
+                BasicText(
+                    "Opening…",
+                    style = ts(20, FontWeight.Medium, Ink.strong),
+                    maxLines = 1,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp),
+                )
             }
         }
     }
@@ -307,32 +423,38 @@ private fun MediaKey(icon: String, label: String, modifier: Modifier, onClick: (
 }
 
 /**
- * Shown when the CarPlay tile can't find its app (not installed, or renamed by a firmware update):
- * pick the app once and it opens, instead of a silent jump to Settings.
+ * Shown when a Home tile can't open its app (not installed, or renamed by a firmware update): pick
+ * the app once and it opens, instead of a tap that does nothing. [role] is "carplay" (the phone
+ * tile) or "radio"; the pick is kept, as in Settings › Apps.
  */
 @Composable
-fun CarplayChooser() {
+fun RoleChooser(role: String) {
     val st = LocalLauncher.current
     val p = LocalPrefs.current
     val ctx = LocalContext.current
     val apps = remember(st.apps) { st.apps.filter { it.pkg != SELF_SETTINGS } }
     Box(
-        Modifier.fillMaxSize().background(Color(0xCC000000)).tapGuard().tap("Close") { st.choosingCarplay = false },
+        Modifier.fillMaxSize().background(Color(0xCC000000)).tapGuard().tap("Close") { st.choosingRole = null },
         contentAlignment = Alignment.Center,
     ) {
         val iphone = p.phoneType == "iphone"
+        val radio = role == "radio"
         TabbedPanel(
-            if (iphone) "Choose the CarPlay app" else "Choose the phone app",
-            phoneGlyph(p),
+            when {
+                radio -> "Radio didn’t open"
+                iphone -> "Choose the CarPlay app"
+                else -> "Choose the phone app"
+            },
+            if (radio) Glyphs.RADIO else phoneGlyph(p),
             primary = false,
             solid = true,
             modifier = Modifier.width(640.dp).height(470.dp).swallowTaps(),
         ) {
             BasicText(
-                if (iphone) {
-                    "The CarPlay app isn’t installed or was renamed. Pick the app that runs CarPlay on this unit."
-                } else {
-                    "Pick the app on this unit that connects your phone. It is asked once; change it in Settings › Apps."
+                when {
+                    radio -> "The radio app isn’t on this unit any more, or was renamed. Pick the app the Radio tile opens."
+                    iphone -> "The CarPlay app isn’t installed or was renamed. Pick the app that runs CarPlay on this unit."
+                    else -> "Pick the app on this unit that connects your phone. It is asked once; change it in Settings › Apps."
                 },
                 style = ts(20, color = Ink.sec),
                 modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 10.dp),
@@ -344,9 +466,9 @@ fun CarplayChooser() {
                             .fillMaxWidth()
                             .height(76.dp)
                             .tap(app.label) {
-                                p.carplayPkg = app.pkg
-                                st.choosingCarplay = false
-                                AppRepo.launch(ctx, app.pkg, app.cls)
+                                if (radio) p.radioPkg = app.pkg else p.carplayPkg = app.pkg
+                                st.choosingRole = null
+                                if (AppRepo.launch(ctx, app.pkg, app.cls)) st.startOpening(role, app.label)
                             }
                             .padding(horizontal = 22.dp),
                         verticalAlignment = Alignment.CenterVertically,

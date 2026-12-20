@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -69,6 +70,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.hiruna_e46.imoladeck.AppEdits
 import io.github.hiruna_e46.imoladeck.AppEntry
 import io.github.hiruna_e46.imoladeck.Night
 import kotlin.math.abs
@@ -234,21 +236,50 @@ private fun LazyListState.arcShift(key: Any, cy: Float, r: Float): Float {
     return if (abs(dy) >= r) r else r - sqrt(r * r - dy * dy)
 }
 
+/**
+ * How long the List's entrance from Home and its exit back to Home take: Material's duration
+ * tokens Long2 (500 ms) and Long1 (450 ms). They were 1100 and 1000 ms, at or past Material's
+ * longest token (ExtraLong4, 1000 ms), and felt too slow on the unit (20 Dec 2026).
+ */
+private const val ENTER_MS = 500
+private const val EXIT_MS = 450
+
+/**
+ * How far the exit has run back (1 = settled, 0 = on Home) when Home becomes the screen and starts
+ * its 260 ms fade: 0.6 of EXIT_MS is 270 ms before the dial lands.
+ */
+private const val HOME_AT = 0.6f
+
+/** The dial and Home's All apps ring, in dp: ring diameters and symbol sizes. */
+private const val DIAL = 128f
+private const val DIAL_GLYPH = 44f
+private const val HOME_RING = 104f
+private const val HOME_RING_GLYPH = 40f
+
+/** How far the dial has travelled from Home's ring (0) to its place in the List (1). */
+private fun dialTravel(t: Float): Float = part(t, 0f, 0.55f)
+
+/** The dial's scale on its way: Home's ring size at 0, its own at 1. */
+private fun dialScale(d: Float): Float = HOME_RING / DIAL + (1f - HOME_RING / DIAL) * d
+
 /** Eases 0..1 slices of the List's entrance: [from] to [from]+[len] of the whole move. */
 private fun part(t: Float, from: Float, len: Float): Float = FastOutSlowInEasing.transform(((t - from) / len).coerceIn(0f, 1f))
 
 /** The List's own header: time and date on one side, the title on the other. The dial below is Home. */
 @Composable
-fun ListHeader() {
+fun ListHeader(end: @Composable () -> Unit) {
     val p = LocalPrefs.current
     val st = LocalLauncher.current
+    // The title and the Edit key next to it fade in with the List's entrance.
     val title: @Composable () -> Unit = {
-        BasicText(
-            "All apps",
-            style = ts(30, FontWeight.Medium, Ink.text),
-            maxLines = 1,
-            modifier = Modifier.graphicsLayer { alpha = part(st.listMotion, 0.35f, 0.3f) },
-        )
+        Row(
+            Modifier.graphicsLayer { alpha = part(st.listMotion, 0.35f, 0.3f) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (p.driverRight) end()
+            BasicText(if (st.editingApps) "Edit All apps" else "All apps", style = ts(30, FontWeight.Medium, Ink.text), maxLines = 1)
+            if (!p.driverRight) end()
+        }
     }
     val clock: @Composable () -> Unit = { if (p.clockInBar) ClockAndDate(p.clock24) }
     Row(Modifier.fillMaxWidth().height(84.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -265,7 +296,7 @@ fun ListHeader() {
 }
 
 @Composable
-internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: Modifier) {
+internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: Modifier, marks: RowMarks) {
     val state = rememberLazyListState()
     BenchScroll(state)
     val st = LocalLauncher.current
@@ -296,12 +327,13 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
     }
     var dialCentre by remember { mutableStateOf<Offset?>(null) }
 
-    // Entrance from Home: the dial glides over from Home's All apps ring (0.6 s), its grid turns into
-    // Home and the arc turns red; Home goes in one fade; the title and scale fade in; rows slide in
-    // solid from the edge away from the dial, one by one.
+    // Entrance from Home: the dial glides over from Home's All apps ring, its grid turns into Home and
+    // the arc turns red; Home goes in one fade; the title and scale fade in; rows slide in solid from
+    // the edge away from the dial, one by one. The whole entrance takes ENTER_MS and the exit EXIT_MS;
+    // every part is a share of that, so changing the two times keeps the choreography.
     LaunchedEffect(st.screen) {
         if (st.screen == Screen.APPS && st.listMorph && st.listMotion < 1f) {
-            animate(st.listMotion, 1f, animationSpec = tween(((1f - st.listMotion) * 1100).toInt(), easing = LinearEasing)) { v, _ ->
+            animate(st.listMotion, 1f, animationSpec = tween(((1f - st.listMotion) * ENTER_MS).toInt(), easing = LinearEasing)) { v, _ ->
                 st.listMotion =
                     v
             }
@@ -310,22 +342,23 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
             st.listMotion = 1f
         }
     }
-    // Exit: the same in reverse (about 1 s). Home fades in under the dial for the last stretch.
+    // Exit: the same in reverse. Home fades in under the dial for the last stretch.
     LaunchedEffect(st.closingList) {
         if (!st.closingList) return@LaunchedEffect
         st.listMorph = true
-        // Home fades in as the dial lands on its All apps ring, so the tile returns under it. The
-        // switch goes by how far the exit has run, not by the clock: the rows are off screen by then
-        // even when frames come late.
+        // Home starts its fade while the rows are still leaving, early enough to be fully in (260 ms)
+        // before the dial lands; the List page stays opaque until the end of the exit (see
+        // ScreenLayer), and Home's own All apps ring stays out of sight until the dial is on it. The
+        // switch goes by how far the exit has run, not by the clock.
         val toHome = {
             if (st.screen == Screen.APPS) {
                 st.listMorph = false
                 st.screen = Screen.HOME
             }
         }
-        animate(st.listMotion, 0f, animationSpec = tween((st.listMotion * 1000).toInt(), easing = LinearEasing)) { v, _ ->
+        animate(st.listMotion, 0f, animationSpec = tween((st.listMotion * EXIT_MS).toInt(), easing = LinearEasing)) { v, _ ->
             st.listMotion = v
-            if (v <= 0.12f) toHome()
+            if (v <= HOME_AT) toHome()
         }
         toHome()
         // Also when the screen was switched away mid-exit (Home key), where toHome() does nothing.
@@ -415,7 +448,7 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
                 // then would send the dial to the wrong place.
                 .onGloballyPositioned { if (st.screen == Screen.APPS) dialCentre = it.boundsInRoot().center }
                 .graphicsLayer {
-                    val d = part(st.listMotion, 0f, 0.55f)
+                    val d = dialTravel(st.listMotion)
                     val from = st.ringOnHome
                     val to = dialCentre
                     // Move only while the List is showing or playing its exit. A hidden dial that moved
@@ -424,7 +457,7 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
                     if (moving && from != null && to != null && d < 1f) {
                         translationX = (from.x - to.x) * (1f - d)
                         translationY = (from.y - to.y) * (1f - d)
-                        val k = 104f / 128f + (1f - 104f / 128f) * d
+                        val k = dialScale(d)
                         scaleX = k
                         scaleY = k
                     } else if (moving && from != null && d < 1f) {
@@ -444,18 +477,40 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
         ) {
             Box(Modifier.size(128.dp).tap("Home") { if (st.screen == Screen.APPS) st.goHome(listLayout = true) }) {
                 val gridAlpha = { 1f - part(st.listMotion, 0.15f, 0.3f) }
-                ChromeRingBox(128.dp, lit = true, litLevel = { part(st.listMotion, 0.2f, 0.35f) }) {
+                // On Home's ring the dial must look exactly like the ring it replaces: same bezel and
+                // stroke widths, same arc inset and a 40 dp symbol, not a 128 dp dial scaled down.
+                val glyphScale: GraphicsLayerScope.() -> Unit = {
+                    val d = dialTravel(st.listMotion)
+                    val g = (HOME_RING_GLYPH + (DIAL_GLYPH - HOME_RING_GLYPH) * d) / (DIAL_GLYPH * dialScale(d))
+                    scaleX = g
+                    scaleY = g
+                }
+                ChromeRingBox(
+                    DIAL.dp,
+                    lit = true,
+                    litLevel = { part(st.listMotion, 0.2f, 0.35f) },
+                    inverseScale = { 1f / dialScale(dialTravel(st.listMotion)) },
+                ) {
                     Glyph(
                         Glyphs.APPS,
-                        44.dp,
+                        DIAL_GLYPH.dp,
                         Ink.bright,
                         stroke = 1.5f,
                         modifier = Modifier.graphicsLayer {
-                            alpha =
-                                gridAlpha()
+                            glyphScale()
+                            alpha = gridAlpha()
                         },
                     )
-                    Glyph(Glyphs.HOME, 46.dp, Ink.bright, fill = true, modifier = Modifier.graphicsLayer { alpha = 1f - gridAlpha() })
+                    Glyph(
+                        Glyphs.HOME,
+                        46.dp,
+                        Ink.bright,
+                        fill = true,
+                        modifier = Modifier.graphicsLayer {
+                            glyphScale()
+                            alpha = 1f - gridAlpha()
+                        },
+                    )
                 }
             }
         }
@@ -477,7 +532,10 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(bottom = 40.dp),
         ) {
-            itemsIndexed(apps, key = { _, a -> a.key }) { i, app -> ListRow(app, state, cy, r, i, dialRight) { open(app) } }
+            // No app opens from a row that is leaving with the exit.
+            itemsIndexed(apps, key = { _, a -> a.key }) { i, app ->
+                ListRow(app, state, cy, r, i, dialRight, marks) { if (!st.closingList) open(app) }
+            }
         }
 
         // A thin scroll track along the edge away from the dial.
@@ -513,19 +571,30 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
 private val ROW_RADIUS = 8.dp
 
 /**
- * A row's share of the List's entrance, which takes 1.1 s: the first row starts 250 ms in, the rest
- * follow 60 ms apart, and each takes 450 ms. The exit is the same in reverse.
+ * A row's share of the List's entrance (ENTER_MS, 500 ms): the first row starts about 115 ms in, the
+ * rest follow about 27 ms apart, and each takes about 205 ms. The exit is the same in reverse.
  */
 private fun rowEntrance(t: Float, index: Int): Float = part(t, 0.227f + index.coerceIn(0, 6) * 0.0545f, 0.409f)
 
 @Composable
-private fun ListRow(app: AppEntry, state: LazyListState, cy: Float, r: Float, index: Int, dialRight: Boolean, onClick: () -> Unit) {
+private fun ListRow(
+    app: AppEntry,
+    state: LazyListState,
+    cy: Float,
+    r: Float,
+    index: Int,
+    dialRight: Boolean,
+    marks: RowMarks,
+    onClick: () -> Unit,
+) {
     val p = LocalPrefs.current
     val st = LocalLauncher.current
     val accent = p.accent
     val night = Night.on
     val first = app.role == "carplay"
     val key = app.key
+    val editing = st.editingApps
+    val hidden = key in marks.hidden
     Row(
         Modifier
             .fillMaxWidth()
@@ -571,8 +640,9 @@ private fun ListRow(app: AppEntry, state: LazyListState, cy: Float, r: Float, in
                     }
                 }
             }
-            .tap(app.label, onClick = onClick)
-            .padding(end = 26.dp),
+            // While editing, a row opens nothing: only its keys do something.
+            .then(if (editing) Modifier else Modifier.tap(app.label, onClick = onClick))
+            .padding(end = if (editing) 8.dp else 26.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -580,7 +650,11 @@ private fun ListRow(app: AppEntry, state: LazyListState, cy: Float, r: Float, in
             Modifier
                 .weight(1f)
                 // The icon and name follow the row's left end, which only moves when the dial is on the left.
-                .graphicsLayer { if (!dialRight) translationX = state.arcShift(key, cy, r) }
+                .graphicsLayer {
+                    if (!dialRight) translationX = state.arcShift(key, cy, r)
+                    // A hidden app stays in the editor, dimmed, so it can be brought back there.
+                    if (hidden) alpha = 0.45f
+                }
                 .padding(start = 18.dp, end = 28.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(22.dp),
@@ -596,14 +670,24 @@ private fun ListRow(app: AppEntry, state: LazyListState, cy: Float, r: Float, in
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        // The arrow follows the row's right end, which only moves when the dial is on the right.
-        Glyph(
-            Glyphs.CHEVRON,
-            26.dp,
-            Ink.muted.copy(alpha = 0.8f),
-            stroke = 2f,
-            modifier = Modifier.graphicsLayer { if (dialRight) translationX = -state.arcShift(key, cy, r) },
-        )
+        // The end of the row follows its right end, which only moves when the dial is on the right:
+        // the edit keys while editing, "Opening…" while the app comes up, otherwise the arrow.
+        Row(
+            Modifier.graphicsLayer { if (dialRight) translationX = -state.arcShift(key, cy, r) },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when {
+                editing -> EditKeys(app, pinned = key in marks.pins, hidden = hidden, pinsFull = marks.pins.size >= AppEdits.MAX_PINS)
+
+                st.showsOpening(key) -> OpeningMark()
+
+                else -> {
+                    if (key in marks.pins) Glyph(Glyphs.PIN, 22.dp, Ink.muted.copy(alpha = 0.55f), stroke = 1.9f)
+                    Glyph(Glyphs.CHEVRON, 26.dp, Ink.muted.copy(alpha = 0.8f), stroke = 2f)
+                }
+            }
+        }
     }
 }
 

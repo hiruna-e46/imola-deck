@@ -327,21 +327,35 @@ object UnitCheck {
     }
 
     /**
-     * How often Imola Deck's process has started, and how many of those were not after a boot. A
-     * unit that closes apps at every ignition-off shows about one such restart per drive.
+     * How often Imola Deck's process has started, and how often its home screen was opened again
+     * while the process kept running. A unit that closes apps at every ignition-off shows about
+     * one process start per drive. "First since boot" means the first start since the unit came
+     * on, which can be long after the boot (the app may be installed or opened later).
      */
     private fun starts(): Pair<String, List<Pair<String, String>>> {
         val lines = HealthLog.lines()
         val starts = lines.filter { kind(it) == "START" }
         val life = lines.filter { kind(it) == "LIFE" && it.contains("Start with the screen") }
-        val afterBoot = life.count { it.contains("first since boot") }
+        val firstSinceBoot = life.count { it.contains("first since boot") }
         val crashes = lines.count { kind(it) == "CRASH" }
         val barLines = lines.filter { kind(it) == "BAR" }
-        val verdict = "${starts.size}, of which $afterBoot right after the unit booted"
+        // The first home screen after each process start is part of that start; any later one was
+        // opened again by the unit or by Android while the process kept running.
+        var reopened = 0
+        var freshProcess = false
+        for (line in lines) {
+            when {
+                kind(line) == "START" -> freshProcess = true
+
+                kind(line) == "LIFE" && line.contains("Start with the screen") ->
+                    if (freshProcess) freshProcess = false else reopened++
+            }
+        }
+        val verdict = "${starts.size}, of which $firstSinceBoot the first since the unit came on"
         val rows = ArrayList<Pair<String, String>>()
         rows += "Starts kept in the log" to starts.size.toString()
-        rows += "Right after a boot" to afterBoot.toString()
-        rows += "While the unit stayed up" to (life.size - afterBoot).coerceAtLeast(0).toString()
+        rows += "First start since the unit came on" to firstSinceBoot.toString()
+        rows += "Home screen opened again, app still running" to reopened.toString()
         rows += "Crashes kept in the log" to crashes.toString()
         rows += "Log covers" to (lines.firstOrNull()?.take(14)?.trim().orEmpty() + " to " + lines.lastOrNull()?.take(14)?.trim().orEmpty())
         life.takeLast(12).forEach { rows += it.take(18).trim() to it.drop(20).substringAfter("LIFE").trim().substringBefore(" (now=") }

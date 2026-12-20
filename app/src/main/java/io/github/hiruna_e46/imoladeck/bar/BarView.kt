@@ -13,6 +13,7 @@ import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
 import io.github.hiruna_e46.imoladeck.Prefs
 import io.github.hiruna_e46.imoladeck.R
@@ -72,7 +73,7 @@ internal class BarView(context: Context, private val prefs: Prefs, private val o
         Radios.wifiOn,
         Radios.bluetoothOn,
         QuickActivity.showing,
-        prefs.accentArgb,
+        prefs.accent.toArgb(),
         prefs.clock24,
         prefs.driverRight,
         // The minute on the clock, so a wake or a corrected clock shows within two seconds.
@@ -125,7 +126,7 @@ internal class BarView(context: Context, private val prefs: Prefs, private val o
                 c.drawRect(left, 0f, left + kw, h - 1f, paint)
             }
             if (key == BarKey.QUICK && QuickActivity.showing) {
-                paint.color = prefs.accentArgb
+                paint.color = prefs.accent.toArgb()
                 c.drawRect(left, h - 3f * s, left + kw, h, paint)
             }
             val icon = when (key) {

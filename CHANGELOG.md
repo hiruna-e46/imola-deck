@@ -18,14 +18,22 @@ This will be 0.2.0, the first public release.
   mode, in one sheet that works while driving.
 - Settings in two tabs: Imola Deck for the launcher, and Unit with tiles that open the unit's own
   pages. On a unit that sends the car's speed, only Night mode can be changed while moving.
-- Three accent colours and three text sizes.
+- Three accent reds (Dash red, Imola red and Cardinal red) and three text sizes.
 - Driver side: what you press sits nearest you, for right-hand or left-hand drive.
 - Night mode by sunset (from the unit's time zone, no location), by the headlights, or fixed.
-- First run: two questions, the driver side and which phone you plug in.
+- First run: two questions, the driver side and which phone you plug in, then a third step with
+  cards for what is still missing: Imola Deck as the Home app, music from other apps and the Menu bar
+  in other apps. Each card has a switch; Done opens Android's pages one at a time.
+- Opening feedback: a tile or row says "Opening…" when an app takes a moment, and a short message
+  says so when an app didn't open. If the radio app doesn't open, Imola Deck asks which app to use.
+- Edit All apps (parked only): pin up to four apps to the top, hide apps you never use and
+  rename them. Reset keeps these edits.
+- Navigation app (Settings › Apps): your maps app is listed with the apps for driving.
+- Settings › System shows whether Imola Deck is the Home app.
 - This unit (Settings › Unit): the signals Imola Deck reads from the unit, each marked Working,
   Not seen yet or Not on this unit.
 - Open the phone app at start-up (Settings › Start-up, off by default): once per drive.
-- Bar in other apps (Settings › System, off by default): a slim bar with the clock and Quick
+- Menu bar in other apps (Settings › System, off by default): a slim bar with the clock and Quick
   controls, Back and Home keys over other apps. It is an Android accessibility service that you
   switch on yourself. Experimental: which app draws the reverse camera differs between units, so
   check with the car parked that the bar never covers the camera before driving with it on.

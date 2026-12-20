@@ -717,6 +717,12 @@ fun ChromeRingBox(
     lit: Boolean,
     shadow: Boolean = true,
     litLevel: (() -> Float)? = null,
+    /**
+     * For a ring drawn inside a scaled layer: 1 / that scale, so the bezel, the arc's inset and the
+     * strokes come out the same width on screen as on an unscaled ring of the smaller size. The All
+     * apps dial uses it while it shrinks onto Home's ring, so the two match when one replaces the other.
+     */
+    inverseScale: (() -> Float)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val accent = LocalPrefs.current.accent
@@ -742,13 +748,14 @@ fun ChromeRingBox(
                     center = Offset(size.width * 0.38f, size.height * 0.28f),
                     radius = size.width * 0.8f,
                 )
-                val ring = 5.dp.toPx()
+                val u = inverseScale?.invoke() ?: 1f
+                val ring = 5.dp.toPx() * u
                 // The arc sits 11 dp in from the outer edge.
-                val inset = 11.dp.toPx()
+                val inset = 11.dp.toPx() * u
                 val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
                 val tl = Offset(inset, inset)
-                val track = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
-                val litStroke = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)
+                val track = Stroke(2.dp.toPx() * u, cap = StrokeCap.Round)
+                val litStroke = Stroke(2.5.dp.toPx() * u, cap = StrokeCap.Round)
                 val shade = Brush.radialGradient(
                     0.80f to Color.Transparent,
                     1f to Color.Black.copy(alpha = 0.55f),

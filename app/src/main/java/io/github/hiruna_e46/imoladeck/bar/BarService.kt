@@ -363,12 +363,15 @@ class BarService : AccessibilityService() {
          * Apps the bar always hides for. The first two are the reverse and 360° camera apps that
          * community notes list for this firmware family (not yet confirmed on this unit); the
          * others are CarPlay and Android Auto apps, which draw their own bars.
+         * com.google.android.projection.sink is the unit's own Android Auto receiver: a Discover
+         * log of an AC8257 unit showed its AndroidAutoActivity in front.
          */
         val ALWAYS_HIDE = setOf(
             "com.jancar.hd2cam",
             "com.baony.avm360",
             "com.autochips.carplayapp",
             "com.zjinnova.zlink",
+            "com.google.android.projection.sink",
         )
 
         fun hideList(prefs: Prefs): Set<String> = prefs.barHide.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
@@ -500,8 +503,9 @@ class BarService : AccessibilityService() {
             add("Running now" to if (running) "yes, for ${(SystemClock.elapsedRealtime() - connectedAt) / 1000} s" else "no")
             add("Can switch itself back on" to if (canSwitchItself(context)) "yes" else "no (needs the one-time step from a computer)")
             add("On screen now" to yn(instance?.shown == true))
-            add("App in front, as the bar sees it" to (instance?.front ?: "not known yet"))
-            add("Reverse signal from the unit" to if (reverseSeen) "seen: the bar hides on it" else "not seen since Imola Deck started")
+            add("App in front, as the menu bar sees it" to (instance?.front ?: "not known yet"))
+            val reverse = if (reverseSeen) "seen: the menu bar hides on it" else "not seen since Imola Deck started"
+            add("Reverse signal from the unit" to reverse)
             add("Other accessibility services switched on" to otherServices(context))
             add("Bar height" to "${barHeightPx(context)} px")
             add("Always hides for" to ALWAYS_HIDE.joinToString(", "))

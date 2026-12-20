@@ -6,7 +6,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import io.github.hiruna_e46.imoladeck.diag.HealthLog
+import io.github.hiruna_e46.imoladeck.ui.ACCENTS
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
@@ -72,6 +74,15 @@ class Prefs(context: Context) {
     var radioPkg by stringPref("radio_pkg", "")
     var vehiclePkg by stringPref("vehicle_pkg", "")
 
+    /** The maps app listed after the phone app in All apps; blank = the best guess, if any (Settings › Apps). */
+    var navPkg by stringPref("nav_pkg", "")
+
+    // All apps edits, made while parked (see AppEdits): pinned and hidden apps as "package/class"
+    // keys, one per line, and the driver's own names as key, tab, name, one per line.
+    var appPins by stringPref("app_pins", "")
+    var appHidden by stringPref("app_hidden", "")
+    var appNames by stringPref("app_names", "")
+
     // My car tile: two lines of the owner's own text and their own photo (see CarPhoto).
     var carLine1 by stringPref("car_line1", "")
     var carLine2 by stringPref("car_line2", "")
@@ -110,17 +121,25 @@ class Prefs(context: Context) {
     /** When the screen last went off (elapsed time), until the launcher sees it come back on. */
     var lastScreenOffAt by longPref("last_screen_off_elapsed", -1L)
 
-    val accent: Color get() = Color(accentArgb)
+    /**
+     * The accent in use: the saved one while it is still offered, else Dash red (the first). Amber
+     * and Silver were taken out on 20 Dec 2026, so a unit that had one of them gets Dash red.
+     */
+    val accent: Color get() = ACCENTS.firstOrNull { it.second.toArgb() == accentArgb }?.second ?: ACCENTS.first().second
     val smallTitles: Boolean get() = cardTitle == "small"
     val largeText: Boolean get() = cardTitle == "large"
 
-    /** Every setting back to its default, except the My car photo and text and the first-run answers. */
+    /**
+     * Every setting back to its default, except the My car photo and text, the first-run answers and
+     * the All apps edits (pins, hidden apps and names are the driver's own work, like the photo).
+     */
     fun resetAll() {
         val keep = setOf(
             "car_line1", "car_line2", "car_photo_rev", "car_cutout", "car_zoom", "car_dx", "car_dy",
             "last_autostart_bootcount", "last_autostart_elapsed", "last_alive_elapsed", "last_alive_uptime",
             "last_screen_off_elapsed", "driver_seeded", "day_brightness", "driver_right", "phone_type", "first_run_done",
             "bar_wanted", "bar_hide", "seen_speed", "seen_phone", "seen_lights", "signal_starts",
+            "app_pins", "app_hidden", "app_names",
         )
         sp.edit().apply { sp.all.keys.filter { it !in keep }.forEach { remove(it) } }.apply()
         resetters.forEach { it() }
