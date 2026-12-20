@@ -363,12 +363,15 @@ class BarService : AccessibilityService() {
          * Apps the bar always hides for. The first two are the reverse and 360° camera apps that
          * community notes list for this firmware family (not yet confirmed on this unit); the
          * others are CarPlay and Android Auto apps, which draw their own bars.
+         * com.google.android.projection.sink is the unit's own Android Auto receiver: a Discover
+         * log of an AC8257 unit showed its AndroidAutoActivity in front.
          */
         val ALWAYS_HIDE = setOf(
             "com.jancar.hd2cam",
             "com.baony.avm360",
             "com.autochips.carplayapp",
             "com.zjinnova.zlink",
+            "com.google.android.projection.sink",
         )
 
         fun hideList(prefs: Prefs): Set<String> = prefs.barHide.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
