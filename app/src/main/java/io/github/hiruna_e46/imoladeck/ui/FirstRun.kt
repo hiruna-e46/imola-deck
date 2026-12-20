@@ -120,7 +120,8 @@ fun ColumnScope.FirstRunScreen(openPages: (List<String>) -> Unit) {
                 Box(Modifier.size(10.dp).background(if (i == step) Ink.strong else Color.White.copy(alpha = 0.45f), CircleShape))
             }
         }
-        Spacer(Modifier.height(20.dp))
+        // Room between the dots, the question and the answers, so each reads as its own line (his canvas note, 20 Dec).
+        Spacer(Modifier.height(32.dp))
         BasicText(
             when (step) {
                 0 -> "Which side is the steering wheel on?"
@@ -130,7 +131,7 @@ fun ColumnScope.FirstRunScreen(openPages: (List<String>) -> Unit) {
             style = ts(40, FontWeight.Medium, Ink.strong),
             maxLines = 1,
         )
-        Spacer(Modifier.height(if (step == 2) 40.dp else 60.dp))
+        Spacer(Modifier.height(if (step == 2) 56.dp else 60.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             when (step) {
                 0 -> {
