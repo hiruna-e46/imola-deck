@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -203,7 +204,7 @@ const val PAGE_BAR = "bar"
 private enum class Finish(val title: String, val detail: String, val icon: String) {
     HOME("Open with the Home key", "Makes the unit’s Home key bring you back here.", Glyphs.HOME_OUTLINE),
     MUSIC("Show what’s playing", "Shows the song from any music app on Home.", Glyphs.NOTE),
-    BAR("Bar in other apps", "A slim bar with Back, Home and the clock over other apps.", Glyphs.CARD),
+    BAR("Menu bar in other apps", "Back, Home and the clock, over other apps.", Glyphs.CARD),
 }
 
 /**
@@ -216,7 +217,8 @@ private fun RowScope.FinishCard(f: Finish, on: Boolean, onChange: (Boolean) -> U
     Box(
         Modifier
             .weight(1f)
-            .height(296.dp)
+            // Grows if a title wraps (Large text), so the switch is never cut off.
+            .heightIn(min = 296.dp)
             .clip(shape)
             .background(Color.White.copy(alpha = if (on) 0.07f else 0.04f))
             .border(1.dp, Color.White.copy(alpha = if (on) 0.18f else 0.10f), shape)

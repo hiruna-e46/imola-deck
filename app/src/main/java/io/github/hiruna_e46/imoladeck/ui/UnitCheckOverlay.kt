@@ -120,9 +120,9 @@ fun UnitCheckOverlay(apps: List<AppEntry>, onDismiss: () -> Unit) {
                         }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
-                        CheckHeading("Where the bar shows")
+                        CheckHeading("Where the menu bar shows")
                         BasicText(
-                            "Every window the bar has been told about, newest first. If the bar gets in the way anywhere, " +
+                            "Every window the menu bar has been told about, newest first. If the menu bar gets in the way anywhere, " +
                                 "hide it there. It hides for the phone app and for the two camera apps it knows by name. " +
                                 "Whether one of them draws the camera on this unit is not known yet: with the car parked, " +
                                 "select reverse, then find the new line here.",
@@ -130,7 +130,7 @@ fun UnitCheckOverlay(apps: List<AppEntry>, onDismiss: () -> Unit) {
                         )
                         if (seen.isEmpty()) {
                             BasicText(
-                                "None yet. Switch the bar on, open a few apps, and come back.",
+                                "None yet. Switch the menu bar on, open a few apps, and come back.",
                                 style = body,
                                 modifier = Modifier.padding(top = 6.dp),
                             )
@@ -168,9 +168,9 @@ fun UnitCheckOverlay(apps: List<AppEntry>, onDismiss: () -> Unit) {
                                 }
                             }
                         }
-                        CheckHeading("If the bar is off again after each drive")
+                        CheckHeading("If the menu bar is off again after each drive")
                         BasicText(
-                            "Some units close Imola Deck when the ignition goes off, and Android then switches the bar off. " +
+                            "Some units close Imola Deck when the ignition goes off, and Android then switches the menu bar off. " +
                                 "One step from a computer lets Imola Deck switch it back on by itself. With USB debugging on and the unit connected, type:",
                             style = small,
                         )
@@ -181,9 +181,9 @@ fun UnitCheckOverlay(apps: List<AppEntry>, onDismiss: () -> Unit) {
                         )
                         BasicText(
                             if (BarService.canSwitchItself(ctx)) {
-                                "Done on this unit: Imola Deck may switch the bar back on."
+                                "Done on this unit: Imola Deck may switch the menu bar back on."
                             } else {
-                                "Not done on this unit. Only needed if the bar keeps going off."
+                                "Not done on this unit. Only needed if the menu bar keeps going off."
                             },
                             style = small,
                         )

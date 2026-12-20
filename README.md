@@ -79,7 +79,7 @@ On a unit that sends the car's speed, only Night mode can be changed while movin
 
 Every screen mirrors for left-hand and right-hand drive.
 
-Bar in other apps (Settings › System, off by default) draws a slim bar with the clock and
+Menu bar in other apps (Settings › System, off by default) draws a slim bar with the clock and
 Quick controls, Back and Home keys over other apps, for units with no Back button. It is
 experimental. See Known limits.
 
@@ -139,7 +139,7 @@ minute. It covers Settings and the My car editor only.
 
 ## Known limits
 
-- Bar in other apps must not cover the reverse camera, and how a unit shows its camera differs.
+- Menu bar in other apps must not cover the reverse camera, and how a unit shows its camera differs.
   On the tested unit the camera gives no signal an app can see, so whether the bar stays out of
   its way there is not yet confirmed. Check with the car parked before driving with the bar on.
 - Door, temperature and other CAN readouts are not shown. The CAN box gives them only to the

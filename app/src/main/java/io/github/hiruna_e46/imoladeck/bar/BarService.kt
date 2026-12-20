@@ -503,8 +503,9 @@ class BarService : AccessibilityService() {
             add("Running now" to if (running) "yes, for ${(SystemClock.elapsedRealtime() - connectedAt) / 1000} s" else "no")
             add("Can switch itself back on" to if (canSwitchItself(context)) "yes" else "no (needs the one-time step from a computer)")
             add("On screen now" to yn(instance?.shown == true))
-            add("App in front, as the bar sees it" to (instance?.front ?: "not known yet"))
-            add("Reverse signal from the unit" to if (reverseSeen) "seen: the bar hides on it" else "not seen since Imola Deck started")
+            add("App in front, as the menu bar sees it" to (instance?.front ?: "not known yet"))
+            val reverse = if (reverseSeen) "seen: the menu bar hides on it" else "not seen since Imola Deck started"
+            add("Reverse signal from the unit" to reverse)
             add("Other accessibility services switched on" to otherServices(context))
             add("Bar height" to "${barHeightPx(context)} px")
             add("Always hides for" to ALWAYS_HIDE.joinToString(", "))

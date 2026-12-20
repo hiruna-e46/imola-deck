@@ -458,7 +458,7 @@ private fun SystemSection(ctx: Context) {
     // this row shows what Android says and leads there. Off unless the driver asks for it.
     val barOn = BarService.running
     SettingRow(
-        "Bar in other apps",
+        "Menu bar in other apps",
         when {
             barOn -> "Back and Home keys over other apps"
             p.barWanted -> "Waiting for Android’s Accessibility switch"
@@ -996,7 +996,7 @@ private fun BarSetup(onDone: () -> Unit) {
     // At Large text the four points are taller, so the sheet is set a little tighter to keep
     // everything on screen. If a unit still has no room, the points scroll and the buttons stay.
     val tight = p.largeText
-    SheetFrame("Bar in other apps", Glyphs.CARD, 820) {
+    SheetFrame("Menu bar in other apps", Glyphs.CARD, 820) {
         Column(
             Modifier.fillMaxWidth().padding(
                 start = 26.dp,
@@ -1009,7 +1009,10 @@ private fun BarSetup(onDone: () -> Unit) {
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(if (tight) 10.dp else 16.dp),
             ) {
-                BarPoint(Glyphs.CARD, "Draws the Imola Deck bar over the unit’s own bar in other apps, with Back, Home and Quick controls.")
+                BarPoint(
+                    Glyphs.CARD,
+                    "Draws the Imola Deck menu bar over the unit’s own bar in other apps, with Back, Home and Quick controls.",
+                )
                 BarPoint(
                     Glyphs.PERSON,
                     "Android may ask you to allow it under Accessibility, with a strong warning. It uses only the app and window names.",
@@ -1018,7 +1021,10 @@ private fun BarSetup(onDone: () -> Unit) {
                     Glyphs.CAMERA,
                     "It should hide for the reverse camera and CarPlay. Check that, parked, before you drive with it on.",
                 )
-                BarPoint(Glyphs.LOCK, "If the bar is off again after each drive, one step from a computer lets it switch itself back on.")
+                BarPoint(
+                    Glyphs.LOCK,
+                    "If the menu bar is off again after each drive, one step from a computer lets it switch itself back on.",
+                )
             }
             Row(
                 Modifier.fillMaxWidth().padding(top = if (tight) 16.dp else 28.dp),
