@@ -387,7 +387,9 @@ class MainActivity : ComponentActivity() {
             animationSpec = tween(if (on) 260 else 200, easing = if (on) FastOutSlowInEasing else FastOutLinearInEasing),
             label = "screen",
         )
-        val hidden by remember { derivedStateOf { state.screen != screen && t == 0f } }
+        // All apps stays in place through the List's exit, after Home has become the screen: the
+        // dial is still landing on Home's ring.
+        val hidden by remember { derivedStateOf { state.screen != screen && t == 0f && !(screen == Screen.APPS && state.closingList) } }
         if (screen !in opened || (!keep && hidden)) return
         val home = screen == Screen.HOME
         Column(
@@ -399,8 +401,9 @@ class MainActivity : ComponentActivity() {
                     layout(pl.width, pl.height) { if (hidden) pl.place(-pl.width * 4, 0) else pl.place(0, 0) }
                 }
                 .graphicsLayer {
-                    // All apps (List) opened from Home moves its own parts in and out (see AppsList).
-                    val own = screen == Screen.APPS && state.listMorph
+                    // All apps (List) opened from Home moves its own parts in and out (see AppsList),
+                    // to the end of its exit, also once Home has become the screen.
+                    val own = screen == Screen.APPS && (state.listMorph || state.closingList)
                     alpha = if (own) 1f else t
                     if (!own) {
                         if (home) {

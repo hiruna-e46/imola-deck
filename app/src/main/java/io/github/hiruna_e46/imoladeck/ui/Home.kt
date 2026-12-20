@@ -35,7 +35,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -69,6 +71,12 @@ class LauncherState {
     /** Centre of the All apps ring on Home, in root pixels: where the List dial glides from and back to. */
     var ringOnHome: Offset? = null
 
+    /**
+     * Where Home's All apps ring is laid out. Read again when All apps opens: a position recorded
+     * while Home was still scaling in (0.985 to 1) would land the dial a few pixels off the ring.
+     */
+    var ringCoords: LayoutCoordinates? = null
+
     /** The Home ⇄ List dial move: 0 = the dial sits on Home's All apps ring, 1 = settled in the List. */
     var listMotion by mutableFloatStateOf(1f)
 
@@ -89,6 +97,7 @@ class LauncherState {
 
     /** All apps from Home; the List layout plays the dial move. */
     fun openApps(listLayout: Boolean) {
+        ringCoords?.takeIf { it.isAttached }?.let { ringOnHome = it.boundsInRoot().center }
         listMorph = listLayout && ringOnHome != null
         // Set before the first frame, so the List never shows settled for a frame before it moves.
         listMotion = if (listMorph) 0f else 1f
@@ -221,7 +230,18 @@ private fun ColumnScope.SmallTile(label: String, icon: String, ringAnchor: Boole
             Box(
                 // Recorded only while Home is on screen (a hidden page is parked off screen).
                 if (ringAnchor) {
-                    Modifier.onGloballyPositioned { if (st.screen == Screen.HOME) st.ringOnHome = it.boundsInRoot().center }
+                    Modifier
+                        // Kept, and read when All apps opens (see openApps). Never during the List's exit:
+                        // Home is scaling in then, and the dial is still flying to the spot taken at opening.
+                        .onGloballyPositioned {
+                            if (st.screen == Screen.HOME && !st.closingList) {
+                                st.ringCoords = it
+                                st.ringOnHome = it.boundsInRoot().center
+                            }
+                        }
+                        // Out of sight while the List's dial lands on it, then back in the same frame
+                        // the dial goes: the two are drawn alike, so the swap does not show.
+                        .graphicsLayer { if (st.closingList) alpha = 0f }
                 } else {
                     Modifier
                 },
