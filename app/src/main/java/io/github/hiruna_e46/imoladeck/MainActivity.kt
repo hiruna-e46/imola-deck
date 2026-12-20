@@ -239,6 +239,7 @@ class MainActivity : ComponentActivity() {
                                 FirstRunScreen(openPages = { pages ->
                                     state.setupPages.clear()
                                     state.setupPages.addAll(pages)
+                                    state.setupPagesAt = SystemClock.elapsedRealtime()
                                     nextSetupPage()
                                 })
                             }
@@ -363,6 +364,7 @@ class MainActivity : ComponentActivity() {
         // Something else came to the front: what was being opened has opened.
         state.opening = null
         state.openingShown = false
+        setupJob?.cancel()
         super.onPause()
     }
 
@@ -371,10 +373,16 @@ class MainActivity : ComponentActivity() {
         applyBars(prefs.fullscreen)
         state.resumes++
         // Back from one of Android's pages after the first run: open the next one, after a moment on Home.
+        // Never while moving, and not if the first run was minutes ago (the driver left the pages).
         if (state.setupPages.isNotEmpty()) {
-            lifecycleScope.launch {
-                delay(600)
-                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nextSetupPage()
+            if (UnitData.moving || SystemClock.elapsedRealtime() - state.setupPagesAt > SETUP_PAGES_MAX_MS) {
+                state.setupPages.clear()
+            } else {
+                setupJob?.cancel()
+                setupJob = lifecycleScope.launch {
+                    delay(600)
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nextSetupPage()
+                }
             }
         }
         // Notification access may have just been granted: pick up the media sessions.
@@ -504,6 +512,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The wait before the next of the first run's pages opens; cancelled if Imola Deck leaves again. */
+    private var setupJob: Job? = null
+
     /** Opens the next of Android's pages the first run asked for (see FirstRunScreen). */
     private fun nextSetupPage() {
         val page = state.setupPages.removeFirstOrNull() ?: return
@@ -578,3 +589,6 @@ class MainActivity : ComponentActivity() {
         AppRepo.launch(this@MainActivity, pkg)
     }
 }
+
+/** A first-run page queue older than this is dropped rather than opened unasked. */
+private const val SETUP_PAGES_MAX_MS = 3 * 60_000L

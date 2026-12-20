@@ -91,7 +91,7 @@ object AppOrder {
         val taken = pinned.mapTo(HashSet()) { it.key }
         val driving = DRIVING_ROLES.mapNotNull { role ->
             val pick = if (role == "nav" && navPkg.isNotBlank()) {
-                apps.firstOrNull { it.pkg == navPkg }
+                apps.firstOrNull { it.pkg == navPkg } ?: apps.filter { it.role == role }.minByOrNull { it.rank }
             } else {
                 apps.filter { it.role == role }.minByOrNull { it.rank }
             }

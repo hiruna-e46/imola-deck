@@ -417,7 +417,9 @@ private fun AppsSection() {
     }
     // A maps app on the unit itself (CarPlay brings its own): listed right after the phone app in All apps.
     SettingRow("Navigation app", "Listed after ${phoneShort(p)} in All apps") {
-        ValueButton(roleLabel(p.navPkg, st.apps, "nav") ?: "None found") { st.sheet = Sheet.PICK_NAV }
+        // A chosen app that has since been removed falls back to the best guess, as All apps does.
+        val nav = roleLabel(p.navPkg, st.apps, "nav") ?: AppRepo.guess(st.apps, "nav")?.label
+        ValueButton(nav ?: "None found") { st.sheet = Sheet.PICK_NAV }
     }
     SettingRow("Radio app", "Opened by the Radio tile") {
         ValueButton(roleLabel(p.radioPkg, st.apps, "radio") ?: "Choose") { st.sheet = Sheet.PICK_RADIO }

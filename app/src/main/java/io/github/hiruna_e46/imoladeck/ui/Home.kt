@@ -124,6 +124,9 @@ class LauncherState {
     /** Android pages still to open after the first run's Done, one each time Imola Deck is back in front. */
     val setupPages = mutableListOf<String>()
 
+    /** When the first run asked for [setupPages] (elapsedRealtime). A queue older than a few minutes is dropped. */
+    var setupPagesAt = 0L
+
     /** Bumped each time the launcher comes back to the front, so states read from Android are read again. */
     var resumes by mutableIntStateOf(0)
 
