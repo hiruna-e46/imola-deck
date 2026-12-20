@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.hiruna_e46.imoladeck.AppEdits
 import io.github.hiruna_e46.imoladeck.AppEntry
 import io.github.hiruna_e46.imoladeck.Night
 import kotlin.math.abs
@@ -266,16 +267,19 @@ private fun part(t: Float, from: Float, len: Float): Float = FastOutSlowInEasing
 
 /** The List's own header: time and date on one side, the title on the other. The dial below is Home. */
 @Composable
-fun ListHeader() {
+fun ListHeader(end: @Composable () -> Unit) {
     val p = LocalPrefs.current
     val st = LocalLauncher.current
+    // The title and the Edit key next to it fade in with the List's entrance.
     val title: @Composable () -> Unit = {
-        BasicText(
-            "All apps",
-            style = ts(30, FontWeight.Medium, Ink.text),
-            maxLines = 1,
-            modifier = Modifier.graphicsLayer { alpha = part(st.listMotion, 0.35f, 0.3f) },
-        )
+        Row(
+            Modifier.graphicsLayer { alpha = part(st.listMotion, 0.35f, 0.3f) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (p.driverRight) end()
+            BasicText(if (st.editingApps) "Edit All apps" else "All apps", style = ts(30, FontWeight.Medium, Ink.text), maxLines = 1)
+            if (!p.driverRight) end()
+        }
     }
     val clock: @Composable () -> Unit = { if (p.clockInBar) ClockAndDate(p.clock24) }
     Row(Modifier.fillMaxWidth().height(84.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -292,7 +296,7 @@ fun ListHeader() {
 }
 
 @Composable
-internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: Modifier) {
+internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: Modifier, marks: RowMarks) {
     val state = rememberLazyListState()
     BenchScroll(state)
     val st = LocalLauncher.current
@@ -530,7 +534,7 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
         ) {
             // No app opens from a row that is leaving with the exit.
             itemsIndexed(apps, key = { _, a -> a.key }) { i, app ->
-                ListRow(app, state, cy, r, i, dialRight) { if (!st.closingList) open(app) }
+                ListRow(app, state, cy, r, i, dialRight, marks) { if (!st.closingList) open(app) }
             }
         }
 
@@ -573,13 +577,24 @@ private val ROW_RADIUS = 8.dp
 private fun rowEntrance(t: Float, index: Int): Float = part(t, 0.227f + index.coerceIn(0, 6) * 0.0545f, 0.409f)
 
 @Composable
-private fun ListRow(app: AppEntry, state: LazyListState, cy: Float, r: Float, index: Int, dialRight: Boolean, onClick: () -> Unit) {
+private fun ListRow(
+    app: AppEntry,
+    state: LazyListState,
+    cy: Float,
+    r: Float,
+    index: Int,
+    dialRight: Boolean,
+    marks: RowMarks,
+    onClick: () -> Unit,
+) {
     val p = LocalPrefs.current
     val st = LocalLauncher.current
     val accent = p.accent
     val night = Night.on
     val first = app.role == "carplay"
     val key = app.key
+    val editing = st.editingApps
+    val hidden = key in marks.hidden
     Row(
         Modifier
             .fillMaxWidth()
@@ -625,8 +640,9 @@ private fun ListRow(app: AppEntry, state: LazyListState, cy: Float, r: Float, in
                     }
                 }
             }
-            .tap(app.label, onClick = onClick)
-            .padding(end = 26.dp),
+            // While editing, a row opens nothing: only its keys do something.
+            .then(if (editing) Modifier else Modifier.tap(app.label, onClick = onClick))
+            .padding(end = if (editing) 8.dp else 26.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -634,7 +650,11 @@ private fun ListRow(app: AppEntry, state: LazyListState, cy: Float, r: Float, in
             Modifier
                 .weight(1f)
                 // The icon and name follow the row's left end, which only moves when the dial is on the left.
-                .graphicsLayer { if (!dialRight) translationX = state.arcShift(key, cy, r) }
+                .graphicsLayer {
+                    if (!dialRight) translationX = state.arcShift(key, cy, r)
+                    // A hidden app stays in the editor, dimmed, so it can be brought back there.
+                    if (hidden) alpha = 0.45f
+                }
                 .padding(start = 18.dp, end = 28.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(22.dp),
@@ -650,14 +670,24 @@ private fun ListRow(app: AppEntry, state: LazyListState, cy: Float, r: Float, in
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        // The arrow follows the row's right end, which only moves when the dial is on the right.
-        Glyph(
-            Glyphs.CHEVRON,
-            26.dp,
-            Ink.muted.copy(alpha = 0.8f),
-            stroke = 2f,
-            modifier = Modifier.graphicsLayer { if (dialRight) translationX = -state.arcShift(key, cy, r) },
-        )
+        // The end of the row follows its right end, which only moves when the dial is on the right:
+        // the edit keys while editing, "Opening…" while the app comes up, otherwise the arrow.
+        Row(
+            Modifier.graphicsLayer { if (dialRight) translationX = -state.arcShift(key, cy, r) },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when {
+                editing -> EditKeys(app, pinned = key in marks.pins, hidden = hidden, pinsFull = marks.pins.size >= AppEdits.MAX_PINS)
+
+                st.showsOpening(key) -> OpeningMark()
+
+                else -> {
+                    if (key in marks.pins) Glyph(Glyphs.PIN, 22.dp, Ink.muted.copy(alpha = 0.55f), stroke = 1.9f)
+                    Glyph(Glyphs.CHEVRON, 26.dp, Ink.muted.copy(alpha = 0.8f), stroke = 2f)
+                }
+            }
+        }
     }
 }
 

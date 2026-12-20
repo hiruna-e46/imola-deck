@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.hiruna_e46.imoladeck.AppEntry
+import io.github.hiruna_e46.imoladeck.AppRepo
 import io.github.hiruna_e46.imoladeck.Night
 import io.github.hiruna_e46.imoladeck.R
 import io.github.hiruna_e46.imoladeck.SELF_SETTINGS
@@ -217,7 +218,7 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
 
                     Sheet.RESET -> Confirm(
                         "Reset all settings?",
-                        "Every setting goes back to its default. Your car photo and the My car text stay.",
+                        "Every setting goes back to its default. Your car photo, the My car text and your All apps edits stay.",
                         "Reset",
                     ) {
                         st.sheet = null
@@ -227,17 +228,19 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
 
                     Sheet.ABOUT, Sheet.LICENCES -> About(onDismiss = { st.sheet = null })
 
-                    Sheet.PICK_CARPLAY, Sheet.PICK_RADIO, Sheet.PICK_VEHICLE -> {
+                    Sheet.PICK_CARPLAY, Sheet.PICK_RADIO, Sheet.PICK_NAV, Sheet.PICK_VEHICLE -> {
                         val sheet = st.sheet!!
                         val title = when (sheet) {
                             Sheet.PICK_CARPLAY -> phoneAppName(p)
                             Sheet.PICK_RADIO -> "Radio app"
+                            Sheet.PICK_NAV -> "Navigation app"
                             else -> "Car settings app"
                         }
                         AppPicker(title, st.apps.filter { it.pkg != SELF_SETTINGS }, onDismiss = { st.sheet = null }) { app ->
                             when (sheet) {
                                 Sheet.PICK_CARPLAY -> p.carplayPkg = app.pkg
                                 Sheet.PICK_RADIO -> p.radioPkg = app.pkg
+                                Sheet.PICK_NAV -> p.navPkg = app.pkg
                                 else -> p.vehiclePkg = app.pkg
                             }
                             st.sheet = null
@@ -412,6 +415,10 @@ private fun AppsSection() {
         val chosen = if (p.phoneType == "android" && p.carplayPkg.isBlank()) null else roleLabel(p.carplayPkg, st.apps, "carplay")
         ValueButton(chosen ?: "Choose") { st.sheet = Sheet.PICK_CARPLAY }
     }
+    // A maps app on the unit itself (CarPlay brings its own): listed right after the phone app in All apps.
+    SettingRow("Navigation app", "Listed after ${phoneShort(p)} in All apps") {
+        ValueButton(roleLabel(p.navPkg, st.apps, "nav") ?: "None found") { st.sheet = Sheet.PICK_NAV }
+    }
     SettingRow("Radio app", "Opened by the Radio tile") {
         ValueButton(roleLabel(p.radioPkg, st.apps, "radio") ?: "Choose") { st.sheet = Sheet.PICK_RADIO }
     }
@@ -440,7 +447,11 @@ private fun SystemSection(ctx: Context) {
     val p = LocalPrefs.current
     val st = LocalLauncher.current
     SettingRow("Full screen", "Hides Android’s status and navigation bars") { Toggle(p.fullscreen) { p.fullscreen = it } }
-    SettingRow("Default home app", "Imola Deck opens when you press Home") { ValueButton("Change") { st.sheet = Sheet.DEFAULT_HOME } }
+    // Read again each time Imola Deck comes back from Android's page.
+    val isHome = remember(st.resumes) { AppRepo.isDefaultHome(ctx) }
+    SettingRow("Default home app", if (isHome) "Yes: the Home key opens Imola Deck" else "Not yet: the Home key opens another app") {
+        ValueButton(if (isHome) "Change" else "Make default") { st.sheet = Sheet.DEFAULT_HOME }
+    }
     // The bar is an Android accessibility service: Android's own page holds the real switch, so
     // this row shows what Android says and leads there. Off unless the driver asks for it.
     val barOn = BarService.running
@@ -466,7 +477,7 @@ private fun SystemSection(ctx: Context) {
     SettingRow("About Imola Deck", "v${versionName(ctx)} · ${socName()} · Android ${androidVersion()}") {
         ValueButton("Licences") { st.sheet = Sheet.ABOUT }
     }
-    SettingRow("Reset all settings", "Back to the defaults; your car photo stays", last = true) {
+    SettingRow("Reset all settings", "Back to the defaults; your car photo and app edits stay", last = true) {
         ValueButton("Reset", muted = true) { st.sheet = Sheet.RESET }
     }
 }
@@ -519,8 +530,9 @@ private fun DrivingChip(text: String) {
     }
 }
 
+/** A short note in a pill: Settings' own, and the launcher's (LauncherState.say). */
 @Composable
-private fun Toast(text: String?, modifier: Modifier) {
+internal fun Toast(text: String?, modifier: Modifier) {
     var last by remember { mutableStateOf("") }
     if (text != null) last = text
     AnimatedVisibility(text != null, modifier, enter = fadeIn(), exit = fadeOut()) {

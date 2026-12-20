@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.os.Process
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
@@ -27,8 +28,14 @@ class AppEntry(
     val face: Face?,
     val role: String?,
     val rank: Int,
+    /** The app's own name, kept when the driver renames it in All apps (see AppEdits). */
+    val original: String = label,
 ) {
     val key: String get() = "$pkg/$cls"
+
+    /** The same app under the driver's own name, or itself when there is none. */
+    fun named(name: String?): AppEntry =
+        if (name.isNullOrBlank() || name == label) this else AppEntry(name, pkg, cls, icon, face, role, rank, original)
 }
 
 /**
@@ -77,10 +84,30 @@ private val MAIN_APPS = listOf(
         listOf("car settings", "car setting", "car info", "vehicle", "canbus"),
     ),
     MainApp("steering", Face(Glyphs.WHEEL), emptyList(), listOf("steering", "swc", "steering wheel")),
+    // A maps app on the unit itself, listed in All apps right after the phone app (Settings › Apps ›
+    // Navigation app). Known packages first; the words are the ones these apps go by on head units.
+    MainApp(
+        "nav",
+        Face(Glyphs.MAP),
+        listOf(
+            "com.google.android.apps.maps",
+            "com.waze",
+            "com.sygic.aura",
+            "com.here.app.maps",
+            "net.osmand",
+            "net.osmand.plus",
+            "app.organicmaps",
+        ),
+        listOf("navigation", "navi", "sat nav", "maps"),
+    ),
     MainApp("store", Face(Glyphs.STORE), listOf("com.android.vending"), listOf("play store", "app store")),
     MainApp("settings", Face(Glyphs.GEAR), listOf("com.android.settings"), emptyList()),
 )
 
+/**
+ * Imola Deck's own Settings, as an app entry. All apps no longer lists it (Settings opens from Quick
+ * controls), but the pickers still leave it out by this name.
+ */
 const val SELF_SETTINGS = "io.github.hiruna_e46.imoladeck/settings"
 
 private data class Match(val main: MainApp, val score: Int)
@@ -134,15 +161,6 @@ object AppRepo {
                 rank = match?.let { MAIN_APPS.indexOf(it.main) * 100 + it.score } ?: Int.MAX_VALUE,
             )
         }
-        list += AppEntry(
-            label = "Launcher settings",
-            pkg = SELF_SETTINGS,
-            cls = "",
-            icon = null,
-            face = Face(Glyphs.GEAR),
-            role = "self",
-            rank = MAIN_APPS.size * 100,
-        )
         return list.sortedWith(compareBy<AppEntry> { it.rank }.thenBy { it.label.lowercase() }).also { last = it }
     }
 
@@ -169,6 +187,14 @@ object AppRepo {
 
     /** Best installed app for a role ("carplay", "radio"…), used when the user has not picked one. */
     fun guess(apps: List<AppEntry>, role: String): AppEntry? = apps.filter { it.role == role }.minByOrNull { it.rank }
+
+    /** True if the unit's Home key opens Imola Deck (it is the default Home app). */
+    fun isDefaultHome(context: Context): Boolean = try {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        context.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == context.packageName
+    } catch (e: Exception) {
+        false
+    }
 
     fun launch(context: Context, pkg: String, cls: String? = null): Boolean {
         if (pkg.isBlank() || pkg == SELF_SETTINGS) return false

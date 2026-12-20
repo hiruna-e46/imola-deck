@@ -63,4 +63,11 @@ object Glyphs {
     const val WAITING = "M12 4a8 8 0 1 0 8 8 M12 7.5V12l3 2"
     const val DASH = "M6 12h12"
     const val STEER = "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4z M3.5 11h6.5 M14 11h6.5 M12 14v6.5"
+
+    // All apps: the Navigation role's face, and the Pin, Hide and Rename keys while editing.
+    const val MAP = "M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z M9 4v13.5 M15 6.5V20"
+    const val PIN = "M9 3.5h6 M10 3.5v5.5l-3.5 4h11L14 9V3.5 M12 13v7.5"
+    const val EYE = "M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z M12 9.3a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 1 0 0-5.4z"
+    const val EYE_OFF = "$EYE M4 4l16 16"
+    const val PENCIL = "M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4"
 }
