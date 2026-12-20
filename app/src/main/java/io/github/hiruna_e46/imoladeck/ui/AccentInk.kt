@@ -3,10 +3,17 @@ package io.github.hiruna_e46.imoladeck.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 
+/**
+ * The accent colours: reds only, after classic BMW interiors (owner's call, 20 Dec 2026). Dash red,
+ * the first, is the default. The other two are named after factory leathers: Imola Red Nappa (E46
+ * M3, 2000 to 2006, trim N5IM) and Cardinal Red Bison (E30 M3, 1986 to 1989). BMW publishes no
+ * screen colour for either, so these values are our own, kept bright enough for 3:1 against the
+ * darkest panels (WCAG 1.4.11); the real leathers are deeper.
+ */
 val ACCENTS = listOf(
     "Dash red" to Color(0xFFE8261C),
-    "Amber" to Color(0xFFE07A10),
-    "Silver" to Color(0xFFC9CED6),
+    "Imola red" to Color(0xFFD42A2A),
+    "Cardinal red" to Color(0xFFD01F45),
 )
 
 /** WCAG relative luminance. */
@@ -21,7 +28,7 @@ fun contrast(a: Color, b: Color): Float {
     return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
 }
 
-/** Near-black, for labels on fills that are too light for light text (Amber and Silver by day). */
+/** Near-black, for labels on fills that are too light for light text (none of the reds needs it today). */
 val InkDark = Color(0xFF141518)
 
 /** [Ink.strong] by day and at night. */
@@ -56,9 +63,8 @@ object AccentFill {
     private fun Color.dark(t: Float) = lerp(this, Color.Black, t)
 
     /**
-     * Extra darkening for lighter accents: none for Dash red, a little for Amber, a lot for Silver.
-     * Without it the usual night shade leaves Silver a mid grey that neither light nor dark text
-     * reads well on.
+     * Extra darkening for lighter accents (luminance over 0.2). None of the reds is that light; it
+     * stays so that a lighter accent added later still gets fills that text reads well on.
      */
     private fun Color.extra() = maxOf(0f, lum() - 0.2f) * 0.55f
 

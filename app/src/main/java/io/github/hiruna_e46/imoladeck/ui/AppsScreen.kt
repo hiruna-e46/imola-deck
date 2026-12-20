@@ -186,7 +186,7 @@ fun AppFace(app: AppEntry, dim: Dp) {
         contentAlignment = Alignment.Center,
     ) {
         if (face != null) {
-            // The CarPlay face is in the accent colour, so its symbol turns dark on Amber and Silver.
+            // The CarPlay face is in the accent colour, so its symbol turns dark on a light accent.
             Glyph(face.glyph, dim * (34f / 64f), if (red) AccentFill.faceInk(accent) else FaceInk)
         } else {
             val icon = app.icon

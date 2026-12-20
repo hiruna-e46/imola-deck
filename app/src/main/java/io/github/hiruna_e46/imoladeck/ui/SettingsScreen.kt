@@ -796,7 +796,7 @@ private fun Swatches() {
     val p = LocalPrefs.current
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         ACCENTS.forEach { (name, color) ->
-            val on = p.accentArgb == color.toArgb()
+            val on = p.accent.toArgb() == color.toArgb()
             Column(
                 Modifier.size(84.dp, 76.dp).tap(if (on) "$name, selected" else name, role = Role.RadioButton) {
                     p.accentArgb =

@@ -18,7 +18,7 @@ This will be 0.2.0, the first public release.
   mode, in one sheet that works while driving.
 - Settings in two tabs: Imola Deck for the launcher, and Unit with tiles that open the unit's own
   pages. On a unit that sends the car's speed, only Night mode can be changed while moving.
-- Three accent colours and three text sizes.
+- Three accent reds (Dash red, Imola red and Cardinal red) and three text sizes.
 - Driver side: what you press sits nearest you, for right-hand or left-hand drive.
 - Night mode by sunset (from the unit's time zone, no location), by the headlights, or fixed.
 - First run: two questions, the driver side and which phone you plug in.

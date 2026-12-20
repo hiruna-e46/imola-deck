@@ -6,7 +6,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import io.github.hiruna_e46.imoladeck.diag.HealthLog
+import io.github.hiruna_e46.imoladeck.ui.ACCENTS
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
@@ -110,7 +112,11 @@ class Prefs(context: Context) {
     /** When the screen last went off (elapsed time), until the launcher sees it come back on. */
     var lastScreenOffAt by longPref("last_screen_off_elapsed", -1L)
 
-    val accent: Color get() = Color(accentArgb)
+    /**
+     * The accent in use: the saved one while it is still offered, else Dash red (the first). Amber
+     * and Silver were taken out on 20 Dec 2026, so a unit that had one of them gets Dash red.
+     */
+    val accent: Color get() = ACCENTS.firstOrNull { it.second.toArgb() == accentArgb }?.second ?: ACCENTS.first().second
     val smallTitles: Boolean get() = cardTitle == "small"
     val largeText: Boolean get() = cardTitle == "large"
 
