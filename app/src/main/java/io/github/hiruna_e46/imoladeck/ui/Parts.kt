@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -67,10 +68,12 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.node.SemanticsModifierNode
+import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.invalidateSemantics
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
@@ -90,8 +93,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import io.github.hiruna_e46.imoladeck.Night
 import io.github.hiruna_e46.imoladeck.Prefs
+import io.github.hiruna_e46.imoladeck.ui.theme.Alphas
+import io.github.hiruna_e46.imoladeck.ui.theme.Dims
+import io.github.hiruna_e46.imoladeck.ui.theme.Durations
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -116,17 +123,24 @@ fun DesignScale(content: @Composable () -> Unit) {
 
 /**
  * A touch target with no ripple, built as a Modifier.Node (cheaper than `composed {}`; see
- * developer.android.com "Custom modifiers"). The press dim shows after 45 ms if the finger is still
- * down, so a finger that starts a swipe never dims the tile, and it snaps off on release so nothing
- * keeps animating while an app opens. The dim is ModulateAlpha: no offscreen buffer, no scale.
+ * developer.android.com "Custom modifiers"). The press shows after [Durations.durationPressDelay] ms
+ * if the finger is still down, so a finger that starts a swipe never marks the target, and it snaps
+ * off on release so nothing keeps animating while an app opens.
+ *
+ * The press is a dim to [Alphas.opacityPressed] (ModulateAlpha: no offscreen buffer, no scale), or,
+ * with [pressFace], a face of that colour drawn behind the content at radius 4 (FlatKey: white 12%)
+ * with no dim. [pressFaceHeight] draws the face that tall, centred, for a key drawn shorter than its
+ * 76 dp touch area; left unspecified, the face fills the target.
  */
 fun Modifier.tap(
     label: String? = null,
     role: Role = Role.Button,
     onLongClick: (() -> Unit)? = null,
     longLabel: String? = null,
+    pressFace: Color? = null,
+    pressFaceHeight: Dp = Dp.Unspecified,
     onClick: () -> Unit,
-): Modifier = this then TapElement(label, role, onClick, onLongClick, longLabel)
+): Modifier = this then TapElement(label, role, onClick, onLongClick, longLabel, pressFace, pressFaceHeight)
 
 private data class TapElement(
     val label: String?,
@@ -134,34 +148,51 @@ private data class TapElement(
     val onClick: () -> Unit,
     val onLongClick: (() -> Unit)?,
     val longLabel: String?,
+    val pressFace: Color?,
+    val pressFaceHeight: Dp,
 ) : ModifierNodeElement<TapNode>() {
-    override fun create() = TapNode(label, role, onClick, onLongClick, longLabel)
+    override fun create() = TapNode(label, role, onClick, onLongClick, longLabel, pressFace, pressFaceHeight)
     override fun update(node: TapNode) {
         val semanticsChanged = node.label != label || node.role != role ||
             (node.longAction == null) != (onLongClick == null) || node.longLabel != longLabel
+        val faceChanged = node.face != pressFace || node.faceHeight != pressFaceHeight
         node.label = label
         node.role = role
         node.action = onClick
         node.longAction = onLongClick
         node.longLabel = longLabel
+        node.face = pressFace
+        node.faceHeight = pressFaceHeight
         if (semanticsChanged) node.invalidateSemantics()
+        if (faceChanged) node.invalidateDraw()
     }
 
     override fun InspectorInfo.inspectableProperties() {
         name = "tap"
         properties["label"] = label
         properties["role"] = role
+        properties["pressFace"] = pressFace
     }
 }
 
-private class TapNode(var label: String?, var role: Role, var action: () -> Unit, var longAction: (() -> Unit)?, var longLabel: String?) :
-    DelegatingNode(),
+private class TapNode(
+    var label: String?,
+    var role: Role,
+    var action: () -> Unit,
+    var longAction: (() -> Unit)?,
+    var longLabel: String?,
+    var face: Color?,
+    var faceHeight: Dp,
+) : DelegatingNode(),
     LayoutModifierNode,
+    DrawModifierNode,
     SemanticsModifierNode {
     private var pressed by mutableFloatStateOf(0f)
 
+    // Read while placing the layer, so a press changes only the layer's alpha. With a press face
+    // the content keeps its full alpha: the face alone shows the press.
     private val layer: GraphicsLayerScope.() -> Unit = {
-        alpha = 1f - 0.22f * pressed
+        alpha = if (face != null) 1f else 1f - (1f - Alphas.opacityPressed) * pressed
         compositingStrategy = CompositingStrategy.ModulateAlpha
     }
 
@@ -171,7 +202,7 @@ private class TapNode(var label: String?, var role: Role, var action: () -> Unit
                 detectTapGestures(
                     onPress = {
                         val show = this@TapNode.coroutineScope.launch {
-                            delay(45)
+                            delay(Durations.durationPressDelay.toLong())
                             pressed = 1f
                         }
                         tryAwaitRelease()
@@ -189,6 +220,22 @@ private class TapNode(var label: String?, var role: Role, var action: () -> Unit
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
         val p = measurable.measure(constraints)
         return layout(p.width, p.height) { p.placeWithLayer(0, 0, layerBlock = layer) }
+    }
+
+    override fun ContentDrawScope.draw() {
+        val f = face
+        // [pressed] is read here only with a face, so a plain dimmed target never redraws on a press.
+        if (f != null && pressed > 0f) {
+            val h = if (faceHeight.isSpecified) minOf(faceHeight.toPx(), size.height) else size.height
+            drawRoundRect(
+                f,
+                topLeft = Offset(0f, (size.height - h) / 2f),
+                size = Size(size.width, h),
+                cornerRadius = CornerRadius(Dims.radius4.toPx()),
+                alpha = pressed,
+            )
+        }
+        drawContent()
     }
 
     override fun SemanticsPropertyReceiver.applySemantics() {
