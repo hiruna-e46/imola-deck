@@ -6,7 +6,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.ScrollableState
@@ -43,8 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -58,7 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hiruna_e46.imoladeck.AppEdits
 import io.github.hiruna_e46.imoladeck.AppEntry
@@ -362,67 +358,6 @@ private fun AppCell(app: AppEntry, onClick: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
-}
-
-/**
- * One icon style for every app: a dark steel face with a 1 dp grey rim and a silver symbol. Apps we
- * recognise get our own symbol; the CarPlay app alone is in the accent colour. Other apps show their
- * own icon, a little smaller, on the same face.
- */
-@Composable
-fun AppFace(app: AppEntry, dim: Dp) {
-    val accent = LocalPrefs.current.accent
-    val face = app.face
-    val red = app.role == "carplay"
-    Box(
-        Modifier
-            .size(dim)
-            .drawWithCache {
-                val r = CornerRadius(dim.toPx() * 14f / 64f)
-                val fill = if (red) {
-                    Brush.verticalGradient(
-                        0f to AccentFill.faceTop(accent),
-                        AccentFill.FACE_FLAT to AccentFill.faceFlat(accent),
-                        1f to AccentFill.faceFlat(accent),
-                    )
-                } else {
-                    Brush.radialGradient(
-                        0f to Color(0xFF4A4F57),
-                        0.38f to Color(0xFF23262B),
-                        0.72f to Color(0xFF0D0E11),
-                        1f to Color(0xFF050506),
-                        center = Offset(size.width * 0.38f, size.height * 0.28f),
-                        radius = size.width * 0.8f,
-                    )
-                }
-                val rim = Stroke(1.dp.toPx())
-                val half = 0.5.dp.toPx()
-                onDrawBehind {
-                    drawRoundRect(fill, cornerRadius = r)
-                    drawLine(Color.White.copy(alpha = 0.22f), Offset(r.x, half * 2), Offset(size.width - r.x, half * 2), 1.dp.toPx())
-                    drawRoundRect(
-                        Color(0xFF6E737B),
-                        topLeft = Offset(-half, -half),
-                        size = Size(size.width + half * 2, size.height + half * 2),
-                        cornerRadius = CornerRadius(r.x + half),
-                        style = rim,
-                    )
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (face != null) {
-            // The CarPlay face is in the accent colour, so its symbol turns dark on a light accent.
-            Glyph(face.glyph, dim * (34f / 64f), if (red) AccentFill.faceInk(accent) else FaceInk)
-        } else {
-            val icon = app.icon
-            if (icon != null) {
-                Image(icon, contentDescription = null, modifier = Modifier.size(dim * 0.66f))
-            } else {
-                Glyph(Glyphs.APPS, dim * (34f / 64f), FaceInk)
-            }
         }
     }
 }
