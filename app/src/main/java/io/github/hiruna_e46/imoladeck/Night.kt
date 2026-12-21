@@ -86,6 +86,9 @@ object NightWatch {
     private val main = Handler(Looper.getMainLooper())
     private var prefs: Prefs? = null
 
+    /** False until the sunset table is in, so the first look is not made with the fallback place. */
+    private var ready = false
+
     private val tick = object : Runnable {
         override fun run() {
             refresh()
@@ -98,19 +101,22 @@ object NightWatch {
         if (this.prefs != null) return
         this.prefs = prefs
         val app = context.applicationContext
-        main.post(tick)
-        // The sunset table is read off the main thread once; until it is in, Night uses its fallback.
+        // The sunset table is read off the main thread once. Nothing is worked out before it is in, or
+        // Sunset could turn night on (or off) for a moment with the fallback place and then flip back.
         MainScope().launch {
             Night.load(app)
-            refresh()
+            ready = true
+            tick.run()
         }
     }
 
     /**
      * Works night out again now: the night setting or the headlights changed, the clock or the time
-     * zone changed, or the screen came on. Cheap (sun maths only); call on the main thread.
+     * zone changed, or the screen came on. Cheap (sun maths only); call on the main thread. Does
+     * nothing until [start] has read the sunset table; the first look follows straight after.
      */
     fun refresh() {
+        if (!ready) return
         val p = prefs ?: return
         Night.update(p.nightMode, UnitData.headlights)
     }
