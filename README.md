@@ -50,7 +50,7 @@ they cannot be guessed.
 
 | Home | All apps |
 | --- | --- |
-| ![Home: My car with a photo, the phone tile, Music and All apps](docs/images/home.png) | ![All apps as a list beside the Home dial](docs/images/all-apps.png) |
+| ![Home: the menu bar, My car with a photo, the phone tile, Music and All apps](docs/images/home.png) | ![All apps as a list beside the Home dial, most used first](docs/images/all-apps.png) |
 
 | Quick controls | Now playing |
 | --- | --- |

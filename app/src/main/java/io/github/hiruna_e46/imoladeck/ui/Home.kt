@@ -162,6 +162,9 @@ class LauncherState {
     /** Set to play the List's exit and then go Home. */
     var closingList by mutableStateOf(false)
 
+    /** True once the List's dial knows its own place, so it is drawn on Home's ring as the entrance starts. */
+    var listDialPlaced by mutableStateOf(false)
+
     /** Home, by Back or the Home dial: the List plays its exit first when it can. */
     fun goHome(listLayout: Boolean) {
         if (screen == Screen.APPS && listLayout && ringOnHome != null && !closingList) {
@@ -368,9 +371,13 @@ private fun ColumnScope.SmallTile(label: String, icon: String, ringAnchor: Boole
                                 st.ringOnHome = it.boundsInRoot().center
                             }
                         }
-                        // Out of sight while the List's dial lands on it, then back in the same frame
-                        // the dial goes: the two are drawn alike, so the swap does not show.
-                        .graphicsLayer { if (st.closingList) alpha = 0f }
+                        // Out of sight while the List's dial is on screen, in the entrance and the exit:
+                        // the two are drawn alike, so the swap does not show, and Home fading out under
+                        // the dial would otherwise show a second ring as the dial lifts off.
+                        .graphicsLayer {
+                            val entering = st.screen == Screen.APPS && st.listMorph && st.listDialPlaced
+                            if (st.closingList || entering) alpha = 0f
+                        }
                 } else {
                     Modifier
                 },

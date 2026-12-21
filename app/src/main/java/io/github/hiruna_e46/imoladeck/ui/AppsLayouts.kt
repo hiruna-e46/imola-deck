@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -278,11 +279,14 @@ fun ListHeader() {
     val st = LocalLauncher.current
     Row(Modifier.fillMaxWidth().height(Dims.sizeStrip), verticalAlignment = Alignment.CenterVertically) {
         if (p.driverRight) Spacer(Modifier.weight(1f))
-        // The title fades in with the List's entrance.
+        // The title fades in with the List's entrance. In the exit it is gone before Home starts to
+        // fade in at HOME_AT, so it never crosses the Home tab title drawn in the same place.
         BasicText(
             "All apps",
             style = text(TypeScale.titleL, Palette.inkText),
-            modifier = Modifier.graphicsLayer { alpha = part(st.listMotion, 0.35f, 0.3f) },
+            modifier = Modifier.graphicsLayer {
+                alpha = if (st.closingList) part(st.listMotion, HOME_AT, 0.3f) else part(st.listMotion, 0.35f, 0.3f)
+            },
             maxLines = 1,
         )
     }
@@ -330,6 +334,8 @@ internal fun AppsList(top: List<AppEntry>, az: List<AppEntry>, open: OpenApp, mo
         }
     }
     var dialCentre by remember { mutableStateOf<Offset?>(null) }
+    // Home's All apps ring hides only once the dial can be drawn on it (see SmallTile in Home.kt).
+    DisposableEffect(Unit) { onDispose { st.listDialPlaced = false } }
 
     // Entrance from Home: the dial glides over from Home's All apps ring, its grid turns into Home and
     // the arc turns red; Home goes in one fade; the title and scale fade in; rows slide in solid from
@@ -441,7 +447,12 @@ internal fun AppsList(top: List<AppEntry>, az: List<AppEntry>, open: OpenApp, mo
                 .offset(y = cyDp - Dims.sizeRingDial / 2)
                 // Only while All apps is on screen: a hidden page is parked off screen, and its position
                 // then would send the dial to the wrong place.
-                .onGloballyPositioned { if (st.screen == Screen.APPS) dialCentre = it.boundsInRoot().center }
+                .onGloballyPositioned {
+                    if (st.screen == Screen.APPS) {
+                        dialCentre = it.boundsInRoot().center
+                        st.listDialPlaced = true
+                    }
+                }
                 .graphicsLayer {
                     val d = dialTravel(st.listMotion)
                     val from = st.ringOnHome
