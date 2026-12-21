@@ -84,6 +84,10 @@ object Glyphs {
     const val EYE = "M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z M12 9.3a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 1 0 0-5.4z"
     const val EYE_OFF = "$EYE M4 4l16 16"
 
-    /** The solid shapes, drawn filled rather than stroked wherever a key shows one (FlatKey). */
-    val FILLED: Set<String> = setOf(PREV, PLAY, PAUSE, NEXT, STOP)
+    /**
+     * The glyphs a key (FlatKey, SecondaryButton, PrimaryButton) draws filled rather than stroked.
+     * Only STOP: NEXT stays an outline on keys such as Skip set-up and Run test; the media keys fill
+     * PREV, PLAY, PAUSE and NEXT themselves.
+     */
+    val FILLED: Set<String> = setOf(STOP)
 }
