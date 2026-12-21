@@ -24,16 +24,16 @@ object Palette {
     /** Symbols on rings and media keys, selected first-run answers. Theme.kt:34 */
     val inkBright: Color get() = if (Night.on) Color(0xFFBCC0C6) else Color(0xFFF4F5F7)
 
-    /** Secondary text: sub-labels, captions, status lines, quiet glyphs. Grey, clearly quieter than ink-text, and still at least 4.5:1 on the lightest row face (WCAG and Google's Design for Driving): day 4.95:1 on row-neutral-start #2e3136, night 4.55:1 on #26292e. Theme.kt:38 */
+    /** Secondary text: sub-labels, captions, status lines, quiet glyphs. Grey, clearly quieter than ink-text, and still at least 4.5:1 on the lightest row face (WCAG and Google's Design for Driving): day 4.95:1 on row-neutral-start #2e3136; night 5.09:1 on row-neutral-start #1e2024 and 4.55:1 on the message band's surface-toast #26292e. Theme.kt:38 */
     val inkSec: Color get() = if (Night.on) Color(0xFF8C9097) else Color(0xFF9AA0A8)
 
     /** Artist line, chevrons in value buttons, the glyph on a SecondaryButton. Theme.kt:39 */
     val inkSoft: Color get() = if (Night.on) Color(0xFF9EA2A9) else Color(0xFFC9CCD1)
 
-    /** Placeholders, diagnostics text, empty-state glyphs. Theme.kt:40 */
-    val inkMuted: Color get() = if (Night.on) Color(0xFF8C9097) else Color(0xFFA3A7AF)
+    /** Placeholders, diagnostics text, empty-state glyphs. Never brighter than ink-sec: the same grey by day and at night. Theme.kt:40 */
+    val inkMuted: Color get() = if (Night.on) Color(0xFF8C9097) else Color(0xFF9AA0A8)
 
-    /** Hints: the line under a setting or title that explains it. The same grey as ink-sec, at least 4.5:1 on the lightest row face: day 4.95:1 on row-neutral-start #2e3136, night 4.55:1 on #26292e. Theme.kt:43 */
+    /** Hints: the line under a setting or title that explains it. The same grey as ink-sec, at least 4.5:1 on the lightest row face: day 4.95:1 on row-neutral-start #2e3136; night 5.09:1 on row-neutral-start #1e2024 and 4.55:1 on the message band's surface-toast #26292e. Theme.kt:43 */
     val inkHint: Color get() = if (Night.on) Color(0xFF8C9097) else Color(0xFF9AA0A8)
 
     /** Report note line; not night-switched. Theme.kt:44, UnitReport.kt:169 */
@@ -330,9 +330,6 @@ object Palette {
     /** Light ring, 1 px, around a swatch that is not chosen (white 30%). Took over from toggle-track-on-border, retired with the old switch (Swatches, SettingsScreen.kt) (component Swatches) */
     val swatchRingOff = Color(0x4CFFFFFF)
 
-    /** Clock/date divider peak. Parts.kt:856 */
-    val clockDivider: Color get() = if (Night.on) Color(0x2EFFFFFF) else Color(0x4CFFFFFF)
-
     /** Now playing progress track. NowPlaying.kt:194 */
     val progressTrack = Color(0x24FFFFFF)
 
@@ -393,16 +390,16 @@ object Palette {
     /** Overlay bar divider peak. BarView.kt:174 */
     val barDivider = Color(0x4DFFFFFF)
 
-    /** Overlay bar key glyphs (= ink.text day). BarView.kt:137 Night (= ink-text night): agreed 20 Dec (Open decision 19). */
+    /** Menu bar key glyphs, in Imola Deck and over other apps: ink-text, day and night. BarView.kt, MenuBar.kt. */
     val barKey: Color get() = if (Night.on) Color(0xFFB0B4BA) else Color(0xFFD3D6DB)
 
-    /** Overlay bar clock (= ink.strong day). BarView.kt:145 Night (= ink-strong night): agreed 20 Dec (Open decision 19). */
+    /** Menu bar clock, in Imola Deck and over other apps: ink-strong, day and night. BarView.kt, MenuBar.kt. */
     val barClock: Color get() = if (Night.on) Color(0xFFBCC0C6) else Color(0xFFE6E8EB)
 
-    /** Date beside the clock in the menu bar over other apps, 24 Regular. At night it is ink-muted night (Open decision 19). BarView.kt. */
+    /** Date beside the clock in the menu bar, 24 Regular, quieter than the clock. BarView.kt, MenuBar.kt. */
     val barDate: Color get() = if (Night.on) Color(0xFF8C9097) else Color(0xFFA3A7AF)
 
-    /** Overlay bar Wi-Fi/Bluetooth marks (= ink.sec day). BarView.kt:165 Night (= ink-sec night): agreed 20 Dec (Open decision 19). */
+    /** Menu bar Wi-Fi and Bluetooth marks, in Imola Deck and over other apps. BarView.kt, MenuBar.kt. */
     val barMark: Color get() = if (Night.on) Color(0xFFA3A7AF) else Color(0xFFB8BCC2)
 
     /** Discover log kind colour: MARK rows. DiscoverOverlay.kt kindColor. The Recording status is in status-wait. */

@@ -16,7 +16,7 @@ object TypeScale {
     /** PRIMARY text, Google's 32 dp (developers.google.com/cars/design/design-foundations/visual-principles: "Primary text should be 32dp"): Home tile titles and every tile tab (TILE, SMALL_TILE, CARD, MINI), sheet titles, the clock (tabular), setting names, List row / grid cell / chooser row app names, Settings section rows (NavRow), Quick tile titles, This unit signal titles, Unit tile titles, finish card titles, the Music card song title (600). Small = Medium (never under the floor), Large x1.15 = 37/43. */
     val title = TypeToken(32, 38, FontWeight.Medium, shrinksAtSmall = false)
 
-    /** The page-size PrimaryButton label at 600 (first run), the Now playing artist at 400. Agreed 20 Dec. Small = Medium, Large x1.15 = 32/38. */
+    /** The page-size PrimaryButton label at 600 (first run), the Now playing artist at 400. Small = Medium, Large x1.15 = 32/38. */
     val bodyL = TypeToken(28, 34, FontWeight.Medium, shrinksAtSmall = false)
 
     /** SECONDARY text, Google's 24 dp ("Secondary text should be 24dp"), the floor: hints, On/Off words, segmented options, button labels (row and sheet PrimaryButton 600, FlatKey 500), the message band (500), status tags (500), labels, sub-lines, progress times (tabular), the date in the strip and the bar, field text, InfoRows labels and values, section headings (600), Unit report text, tips, swatch and layout names, step text, Opening… (500). Nothing in the launcher is drawn under 24. Small = Medium, Large x1.15 = 28/34. */

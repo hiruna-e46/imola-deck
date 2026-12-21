@@ -94,7 +94,7 @@ object Dims {
     /** All apps list / edit row height (AppsLayouts.kt:601, AppsScreen.kt:230) */
     val sizeRowList = 96.dp
 
-    /** Settings row minimum height (SettingsScreen.kt:650). Still fits the 32/38 title + 24/30 hint + 6 padding top and bottom (80), and Large text (37/43 + 28/34 + 12 = 89), text floor 20 Dec. */
+    /** Settings row minimum height (SettingsScreen.kt:650). Still fits the 32/38 title + 24/30 hint + 6 padding top and bottom (80), and Large text (37/43 + 28/34 + 12 = 89). */
     val sizeRowSettingMin = 89.dp
 
     /** Sheet button height (SettingsScreen.kt:952) */
@@ -130,7 +130,7 @@ object Dims {
     /** Sheet title tab height (TitleKind.SHEET, Parts.kt); fits the 32/38 sheet title. */
     val sizeTabSheet = 54.dp
 
-    /** Cards layout tab (TitleKind.CARD, Parts.kt:622); fits the 32/38 tab title (text floor 20 Dec). */
+    /** Cards layout tab (TitleKind.CARD, Parts.kt:622); fits the 32/38 tab title. */
     val sizeTabCard = 52.dp
 
     /** Mini card tab height (TitleKind.MINI, Parts.kt); fits the 32/38 tab title. */
@@ -189,9 +189,6 @@ object Dims {
 
     /** Lit/unlit stretch stroke (first 65 deg of the track), SVG user units = dp. ui/Parts.kt:758 (component ChromeRing) */
     val ringSweepStroke = 2.5.dp
-
-    /** Divider between clock and date in the top strip, 1 x 26. ui/Parts.kt:852-860 (component TopStrip) */
-    val topStripDividerH = 26.dp
 
     /** Width of one menu-bar key, 112 per 1024 of screen width. bar/BarView.kt:99-103 (component OverlayBar) */
     val overlayBarKeyW = 112.dp
@@ -292,7 +289,7 @@ object Dims {
     /** All apps Grid cell height (AppsScreen.kt:331-368) (component AppCell) */
     val appCellH = 142.dp
 
-    /** AppChooser row chevron, stroke 2, ink-muted (Home.kt:480-486); every row of the one chooser has it (agreed 20 Dec) (component AppChooser) */
+    /** AppChooser row chevron, stroke 2, ink-muted (Home.kt:480-486); every row of the one chooser has it (component AppChooser) */
     val appChooserChevron = 22.dp
 
     /** OpeningMark spinner, stroke 2.5 (AppsScreen.kt:209-215) (component OpeningIndicator) */
@@ -388,7 +385,7 @@ object Dims {
     /** Width of the Menu bar in other apps set-up sheet: SheetFrame(..., 820) ui/SettingsScreen.kt:999 (component Sheet) */
     val sizeSheetBarSetup = 820.dp
 
-    /** Height of the role chooser (CarPlay / Radio app chooser): ui/Home.kt:451. Rows keep 76 with the 32/38 name (text floor 20 Dec) (component AppChooser) */
+    /** Height of the role chooser (CarPlay / Radio app chooser): ui/Home.kt:451. Rows keep 76 with the 32/38 name (component AppChooser) */
     val sizeAppChooserRoleH = 470.dp
 
     /** Width of the Settings › Apps picker (AppChooser, AppFace.kt); height 96% of the screen. Its rows are the role chooser's rows (component AppChooser) */

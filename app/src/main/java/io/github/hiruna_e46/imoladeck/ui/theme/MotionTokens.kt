@@ -65,7 +65,7 @@ object Durations {
 
 /** Easing curves for tween(). */
 object Easings {
-    /** FastOutSlowInEasing: things arriving or settling (MainActivity.kt:455, List morph parts). M3 standard is (0.2, 0, 0, 1); switching is still an open design question. */
+    /** FastOutSlowInEasing: things arriving or settling (MainActivity.kt:455, List morph parts). */
     val easingEnter = CubicBezierEasing(0.4f, 0.0f, 0.2f, 1.0f)
 
     /** FastOutLinearInEasing: things leaving (MainActivity.kt:455). */
