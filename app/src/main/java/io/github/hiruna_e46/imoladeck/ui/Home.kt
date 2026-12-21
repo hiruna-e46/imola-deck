@@ -68,7 +68,22 @@ enum class Sheet {
 }
 
 class LauncherState {
-    var screen by mutableStateOf(Screen.HOME)
+    private var shown by mutableStateOf(Screen.HOME)
+
+    /** The screen showing. Coming to All apps from any other screen starts a new [appsVisit]. */
+    var screen: Screen
+        get() = shown
+        set(value) {
+            if (value == Screen.APPS && shown != Screen.APPS) appsVisit++
+            shown = value
+        }
+
+    /**
+     * Bumped as All apps comes on screen, in the same change as [screen], so All apps reads the
+     * launch history again before its first frame (and not while it is being looked at).
+     */
+    var appsVisit by mutableIntStateOf(0)
+        private set
     var apps by mutableStateOf(emptyList<AppEntry>())
 
     /**
@@ -169,8 +184,9 @@ class LauncherState {
     var quick by mutableStateOf(false)
 
     /**
-     * True while Settings shows its Unit tab, so Settings comes back on the tab it was left on. Its
-     * own tab switch sets it; Back and an Open Settings from the bar's Quick controls clear it.
+     * True while Settings shows its Unit tab, so Settings comes back on the tab it was left on (Back
+     * leaves it as it is). Its own tab switch sets it; the Settings key in Quick controls, the
+     * launcher's or the bar's, clears it.
      */
     var settingsUnitTab by mutableStateOf(false)
 }

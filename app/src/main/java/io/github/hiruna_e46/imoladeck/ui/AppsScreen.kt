@@ -22,11 +22,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -45,9 +41,9 @@ import io.github.hiruna_e46.imoladeck.ui.theme.Palette
 import io.github.hiruna_e46.imoladeck.ui.theme.TypeScale
 
 /**
- * What one visit to All apps reads of the launch history: taken when All apps comes on screen and
- * kept until it is left, so the most used five never reorder under the driver's finger. A launch
- * made during the visit is saved at once and shows in the order at the next visit.
+ * What one visit to All apps reads of the launch history: taken as All apps comes on screen, or as
+ * Imola Deck comes back to the front, and kept until then, so the most used five never reorder under
+ * the driver's finger. A launch is saved at once and shows in the order at the next visit.
  */
 @Immutable
 private class UsageSnapshot(val launches: String, val now: Long, val chosen: Map<String, String>)
@@ -74,19 +70,10 @@ fun ColumnScope.AppsScreen() {
     // The List has its own header: the dial is the Home button. Cards and Grid keep the usual strip.
     if (layout == AppsLayout.LIST) ListHeader() else TopStrip(Screen.APPS, title = "All apps")
 
-    // A visit starts each time All apps comes on screen. The screen stays built after it is left
-    // (MainActivity), and it is first built while it is showing, so the first visit needs no count.
-    var visit by remember { mutableIntStateOf(0) }
-    var here by remember { mutableStateOf(true) }
-    LaunchedEffect(st.screen) {
-        if (st.screen != Screen.APPS) {
-            here = false
-        } else if (!here) {
-            here = true
-            visit++
-        }
-    }
-    val usage = remember(visit) {
+    // A visit starts each time All apps comes on screen (appsVisit, bumped with the screen change)
+    // and each time Imola Deck comes back to the front (resumes), say with Back from the app just
+    // opened. Both are read here, so the order is taken before the visit's first frame.
+    val usage = remember(st.appsVisit, st.resumes) {
         UsageSnapshot(p.appLaunches, System.currentTimeMillis(), mapOf("carplay" to p.carplayPkg, "radio" to p.radioPkg))
     }
     val top = remember(st.apps, usage) { AppUsage.topFive(st.apps, usage.launches, usage.now, usage.chosen) }
