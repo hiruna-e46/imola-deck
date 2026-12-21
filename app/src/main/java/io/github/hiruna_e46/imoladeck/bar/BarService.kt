@@ -32,7 +32,7 @@ import io.github.hiruna_e46.imoladeck.diag.HealthLog
  * The bar in other apps: Imola Deck's own flat bar, drawn over the unit's status bar while another
  * app is in front, with the clock, Wi-Fi and Bluetooth marks, and keys for Quick controls, Back
  * and Home. The launcher draws the same bar at the top of its own screens (ui/MenuBar.kt), so the
- * bar is on every screen. On by default (owner, 21 Dec 2026): Imola Deck switches it on itself where
+ * bar is on every screen. On by default: Imola Deck switches it on itself where
  * the unit allows that ([ensure]); otherwise Android's Accessibility page has to be visited once.
  * The driver can switch it off in Settings › System.
  *
@@ -47,8 +47,7 @@ import io.github.hiruna_e46.imoladeck.diag.HealthLog
  *
  * Android never hides an accessibility window by itself, so the bar takes itself off the screen
  * for the launcher (which draws the same bar itself: never two bars), the reverse camera apps it
- * knows by name, the phone app (CarPlay and Android Auto draw their own bars; the owner chose on
- * 21 Dec 2026 to keep the bar hidden there) and any app the driver adds in the Unit check. When
+ * knows by name, the phone app (CarPlay and Android Auto draw their own bars) and any app the driver adds in the Unit check. When
  * it is hidden its window is removed, so it can never swallow a touch meant for the app below.
  *
  * It fails towards hidden: until it has been told which app is in front it stays away, and while

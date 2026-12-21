@@ -54,8 +54,8 @@ private val BAR_HAIRLINE = 1.dp
 
 /**
  * The menu bar at the top of every launcher screen, Home included: the same bar that BarView draws
- * over other apps, so it looks and works the same in and out of Imola Deck (the owner's ask, 21 Dec
- * 2026: "have the menu bar in all screens at all times"). The clock, the date and the Wi-Fi and
+ * over other apps, so it looks and works the same in and out of Imola Deck.
+ * The clock, the date and the Wi-Fi and
  * Bluetooth marks sit on the far side; Quick controls, Back and Home on the driver's side, Home
  * outermost (mirrored for left-hand drive).
  *
@@ -64,8 +64,8 @@ private val BAR_HAIRLINE = 1.dp
  * height (s = height / 48) and ignore Settings › Text size. Its inks follow night. A key fills with
  * bar-pressed at once on touch-down, sliding off lets go, and the key acts on release, as in BarView.
  * Home is underlined in the accent while Home is the screen ([homeOpen]), and Quick controls while
- * its sheet is open ([quickOpen]). The keys are 112 x 48: under the 76 dp touch size, the exception
- * the owner accepted for the bar (20 Dec, Open decision 4).
+ * its sheet is open ([quickOpen]). The keys are 112 x 48: under the 76 dp touch size, a recorded
+ * exception for the bar (design system, OverlayBar).
  */
 @Composable
 fun MenuBar(quickOpen: Boolean, homeOpen: Boolean, onKey: (BarKey) -> Unit) {

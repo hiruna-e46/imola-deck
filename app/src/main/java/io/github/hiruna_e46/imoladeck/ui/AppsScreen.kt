@@ -115,7 +115,7 @@ internal fun BenchScroll(state: ScrollableState) {
     }
 }
 
-/** Four cells to a row. The five most used fill the first five cells (owner to confirm, plan R8). */
+/** Four cells to a row. The five most used fill the first five cells. */
 private const val GRID_COLUMNS = 4
 
 @Composable

@@ -207,7 +207,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 DesignScale {
-                    // The menu bar on every screen, Home included (the owner's ask, 21 Dec 2026), and
+                    // The menu bar on every screen, Home included, and
                     // under it everything else: screens, sheets, overlays and the message band.
                     Column(Modifier.fillMaxSize()) {
                         LauncherBar()

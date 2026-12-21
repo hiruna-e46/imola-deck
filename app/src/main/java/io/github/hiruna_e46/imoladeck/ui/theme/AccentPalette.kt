@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.lerp
 // AccentPalette against those values, by day and at night.
 
 /**
- * The accent colours: reds only, after classic BMW interiors (owner's call, 20 Dec 2026). Dash red,
+ * The accent colours: reds only, after classic BMW interiors. Dash red,
  * the first, is the default. The other two are named after factory leathers: Imola Red Nappa (E46
  * M3, 2000 to 2006, trim N5IM) and Cardinal Red Bison (E30 M3, 1986 to 1989). BMW publishes no
  * screen colour for either, so these values are our own, kept bright enough for 3:1 against the
