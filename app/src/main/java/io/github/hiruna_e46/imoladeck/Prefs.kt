@@ -21,7 +21,6 @@ class Prefs(context: Context) {
 
     var accentArgb by intPref("accent", 0xFFE8261C.toInt())
     var lighting by boolPref("lighting", true)
-    var gloss by boolPref("gloss", true)
     var fullscreen by boolPref("fullscreen", true)
 
     /** Open CarPlay at the start of each drive. Off unless the driver asks for it: the unit starts on Home. */

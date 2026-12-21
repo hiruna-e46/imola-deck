@@ -1,9 +1,7 @@
 package io.github.hiruna_e46.imoladeck.ui
 
 import android.os.SystemClock
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +25,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,9 +33,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -55,8 +52,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.PathParser
@@ -83,9 +78,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -96,9 +89,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import io.github.hiruna_e46.imoladeck.Night
 import io.github.hiruna_e46.imoladeck.Prefs
+import io.github.hiruna_e46.imoladeck.ui.theme.AccentFill
+import io.github.hiruna_e46.imoladeck.ui.theme.AccentPalette
 import io.github.hiruna_e46.imoladeck.ui.theme.Alphas
 import io.github.hiruna_e46.imoladeck.ui.theme.Dims
 import io.github.hiruna_e46.imoladeck.ui.theme.Durations
+import io.github.hiruna_e46.imoladeck.ui.theme.Elevations
+import io.github.hiruna_e46.imoladeck.ui.theme.Palette
+import io.github.hiruna_e46.imoladeck.ui.theme.TypeScale
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -257,14 +255,11 @@ private class TapNode(
 /** Swallows taps without any feedback, e.g. so a tap on a sheet doesn't reach the scrim behind it. */
 fun Modifier.swallowTaps(): Modifier = pointerInput(Unit) { detectTapGestures { } }
 
-/** How long a layer that has just appeared ignores touches. */
-const val TAP_GUARD_MS = 300L
-
 /** How long after the guard time a late-delivered early touch is still held back. */
 private const val TAP_GUARD_LATE_MS = 1_000L
 
 /**
- * Ignores touches for the first [TAP_GUARD_MS] after this appears, and any touch that began in that
+ * Ignores touches for the first [Durations.durationTapGuard] ms after this appears, and any touch that began in that
  * time until the finger lifts. A quick second tap meant for the screen before can then never land
  * on a control that has only just arrived under the finger. Put it on the layer's outer container.
  *
@@ -293,7 +288,7 @@ private class TapGuardNode :
     private var held = false
 
     override fun onAttach() {
-        until = SystemClock.uptimeMillis() + TAP_GUARD_MS
+        until = SystemClock.uptimeMillis() + Durations.durationTapGuard
         held = false
     }
 
@@ -394,44 +389,40 @@ fun Backdrop(lighting: Boolean, content: @Composable BoxScope.() -> Unit) {
                 .matchParentSize()
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithCache {
+                    // By night the base is a plain three-step fall; by day it brightens towards the middle.
                     val base = if (night) {
-                        Brush.verticalGradient(0f to Color(0xFF030304), 0.5f to Color(0xFF0A0B0D), 1f to Color(0xFF020203))
+                        Brush.verticalGradient(0f to Palette.backdropTop, 0.5f to Palette.backdropMid, 1f to Palette.backdropBottom)
                     } else {
                         Brush.verticalGradient(
-                            0f to Color(0xFF060708),
-                            0.2f to Color(0xFF111316),
-                            0.5f to Color(0xFF1D2024),
-                            0.76f to Color(0xFF121417),
-                            1f to Color(0xFF040506),
+                            0f to Palette.backdropTop,
+                            0.2f to Palette.backdropUpper,
+                            0.5f to Palette.backdropMid,
+                            0.76f to Palette.backdropLower,
+                            1f to Palette.backdropBottom,
                         )
                     }
                     val sides = Brush.horizontalGradient(
-                        0f to Color(0x9E000000),
+                        0f to Palette.backdropSideShade,
                         0.16f to Color.Transparent,
                         0.84f to Color.Transparent,
-                        1f to Color(0x9E000000),
+                        1f to Palette.backdropSideShade,
                     )
                     val w = size.width
                     val h = size.height
-                    val k = if (night) 0.75f else 1f
                     onDrawBehind {
                         drawRect(base)
-                        if (lighting) {
-                            ellipseGlow(
-                                Color(130, 138, 150).copy(alpha = if (night) 0.07f else 0.18f),
-                                Offset(w * 0.5f, h * 0.55f),
-                                w * 0.72f,
-                                h * 0.42f,
-                            )
-                        }
+                        if (lighting) ellipseGlow(Palette.backdropGlow, Offset(w * 0.5f, h * 0.55f), w * 0.72f, h * 0.42f)
                         if (!night) drawRect(sides)
-                        if (lighting) dashLight(accent, if (night) 0.62f else 1f)
+                        if (lighting) dashLight(accent, if (night) DASH_LIGHT_NIGHT else 1f)
                     }
                 },
         )
         content()
     }
 }
+
+/** How bright the dash light is at night, against the day's. */
+private const val DASH_LIGHT_NIGHT = 0.62f
 
 /**
  * The dash light: a soft glow rising from the middle of the bottom edge and a 2 dp line along it,
@@ -457,7 +448,7 @@ fun DrawScope.dashLight(color: Color, k: Float) {
             center = c,
         )
     }
-    val line = 2.dp.toPx()
+    val line = Dims.space2.toPx()
     val hot = color.mix(Color.White, 0.30f)
     drawRect(
         Brush.horizontalGradient(
@@ -471,6 +462,9 @@ fun DrawScope.dashLight(color: Color, k: Float) {
         size = Size(w, line),
     )
 }
+
+/** A 1 dp line: a tab's lit edge, a panel's frame, the clock's divider. */
+private val HAIRLINE = 1.dp
 
 /** Title-tab outline: a small rounded corner top-left and a 45° cut at the top-right. */
 private class TabShape(private val cut: Dp, private val radius: Dp) : Shape {
@@ -491,17 +485,20 @@ private class TabShape(private val cut: Dp, private val radius: Dp) : Shape {
     }
 }
 
-private val TAB_SHAPE: Shape = TabShape(14.dp, 3.dp)
+private val TAB_SHAPE: Shape = TabShape(Dims.radiusTabCut, Dims.radius3)
 
-/** A tile's title tab. [primary] is the red one (CarPlay, sheets); the rest are graphite. */
+/**
+ * A title tab. [primary] is the accent one (the phone tile, the phone app's card); the rest are
+ * graphite. Every [kind] takes the same 32/38 title in its own bar height. By day a primary tab
+ * carries a diagonal sheen; at night it has none.
+ */
 @Composable
 fun TitleTab(
     label: String,
     icon: String,
     primary: Boolean,
     modifier: Modifier = Modifier,
-    height: Dp = 60.dp,
-    fontSize: Int = 28,
+    kind: TitleKind = TitleKind.TILE,
     onClick: (() -> Unit)? = null,
     afterLabel: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
@@ -509,29 +506,25 @@ fun TitleTab(
     val p = LocalPrefs.current
     val night = Night.on
     val accent = p.accent
-    val edge = when {
-        primary -> accent.mix(Color.White, if (night) 0.10f else 0.35f)
-        night -> Color(0xFF3E4248)
-        else -> Color(0xFF6E737B)
-    }
-    val labelColor = if (primary) AccentFill.label(accent, night, Ink.strong) else Ink.text
-    val sheen = primary && p.gloss && !night
+    val edge = if (primary) AccentPalette.accentEdge(accent, night) else Palette.tabNeutralEdge
+    val labelColor = if (primary) AccentFill.label(accent, night, Palette.inkStrong) else Palette.inkText
+    val sheen = primary && !night
     Row(
         modifier
             .fillMaxWidth()
-            .height(height)
+            .height(kind.height)
             .drawWithCache {
                 val outline = TAB_SHAPE.createOutline(size, layoutDirection, this)
                 val path = (outline as Outline.Generic).path
                 val fill = tabFill(primary, accent)
                 val sheenBrush = Brush.linearGradient(
                     0.12f to Color.Transparent,
-                    0.24f to Color.White.copy(alpha = 0.14f),
+                    0.24f to Palette.tabGloss,
                     0.40f to Color.Transparent,
                     start = Offset(0f, 0f),
                     end = Offset(size.width, size.width * 0.40f),
                 )
-                val stroke = Stroke(1.dp.toPx())
+                val stroke = Stroke(HAIRLINE.toPx())
                 onDrawBehind {
                     drawPath(path, fill)
                     if (sheen) drawPath(path, sheenBrush)
@@ -540,14 +533,14 @@ fun TitleTab(
                 }
             }
             .then(if (onClick != null) Modifier.tap(label, onClick = onClick) else Modifier)
-            .padding(start = 14.dp, end = 18.dp),
+            .padding(start = Dims.space14, end = Dims.space18),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(Dims.space10),
     ) {
-        Glyph(icon, fontSize.dp, labelColor)
+        Glyph(icon, kind.glyph, labelColor)
         BasicText(
             label,
-            style = ts(fontSize, FontWeight(p.titleWeight), labelColor),
+            style = text(TypeScale.title, labelColor, FontWeight(p.titleWeight)),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = if (trailing != null && afterLabel == null) Modifier.weight(1f) else Modifier,
@@ -561,7 +554,8 @@ fun TitleTab(
     }
 }
 
-private val PANEL_SHAPE = RoundedCornerShape(4.dp)
+private val PANEL_SHAPE = RoundedCornerShape(Dims.radius4)
+private val PANEL_INNER_SHAPE = RoundedCornerShape(Dims.radius3)
 
 /**
  * A content panel: a 1 dp frame lit at the top, darkest mid-way down the sides and a little brighter
@@ -580,72 +574,55 @@ fun FramedPanel(
     // A drop shadow would show through a see-through fill, so only solid panels have one.
     Box(
         modifier
-            .then(if (elevated && solid) Modifier.shadow(14.dp, PANEL_SHAPE, clip = false) else Modifier)
+            .then(if (elevated && solid) Modifier.shadow(Elevations.shadowPanel, PANEL_SHAPE, clip = false) else Modifier)
             .drawWithCache {
-                // 8 degrees off vertical, leaning slightly right.
-                val start = Offset(size.width * 0.43f, 0f)
-                val end = Offset(size.width * 0.57f, size.height)
-                val k = if (night) 0.6f else 1f
+                // 8 degrees off vertical, leaning slightly right. The frame tokens carry their night values.
                 val frame = Brush.linearGradient(
-                    0f to Color(163, 169, 178).copy(alpha = 0.55f * k),
-                    0.16f to Color(94, 99, 107).copy(alpha = 0.28f * k),
-                    0.45f to Color(46, 49, 54).copy(alpha = 0.18f * k),
-                    0.70f to Color(46, 49, 54).copy(alpha = 0.14f * k),
-                    1f to Color(84, 88, 95).copy(alpha = 0.32f * k),
-                    start = start,
-                    end = end,
+                    0f to Palette.panelFrame0,
+                    0.16f to Palette.panelFrame1,
+                    0.45f to Palette.panelFrame2,
+                    0.70f to Palette.panelFrame3,
+                    1f to Palette.panelFrame4,
+                    start = Offset(size.width * 0.43f, 0f),
+                    end = Offset(size.width * 0.57f, size.height),
                 )
-                val w = 1.dp.toPx()
-                val corner = CornerRadius(4.dp.toPx() - w / 2)
+                val w = HAIRLINE.toPx()
+                val corner = CornerRadius(Dims.radius4.toPx() - w / 2)
+                val stroke = Stroke(w)
                 onDrawWithContent {
                     drawContent()
-                    drawRoundRect(frame, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), corner, style = Stroke(w))
+                    drawRoundRect(frame, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), corner, style = stroke)
                 }
             }
-            .padding(1.dp),
+            .padding(HAIRLINE),
     ) {
         Column(
             Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(3.dp))
+                .clip(PANEL_INNER_SHAPE)
                 .drawWithCache {
-                    val fill = when {
-                        solid && night -> Brush.verticalGradient(
-                            0f to Color(0xFF121316),
-                            0.5f to Color(0xFF0A0B0D),
-                            1f to Color(0xFF050506),
+                    val fill = if (solid) {
+                        Brush.verticalGradient(
+                            0f to Palette.panelSolid0,
+                            0.38f to Palette.panelSolid1,
+                            0.74f to Palette.panelSolid2,
+                            1f to Palette.panelSolid3,
                         )
-
-                        solid -> Brush.verticalGradient(
-                            0f to Color(0xFF232529),
-                            0.38f to Color(0xFF17191C),
-                            0.74f to Color(0xFF0E0F11),
-                            1f to Color(0xFF070809),
-                        )
-
-                        night -> Brush.verticalGradient(
-                            0f to Color(18, 19, 22).copy(alpha = 0.62f),
-                            0.5f to Color(10, 11, 13).copy(alpha = 0.58f),
-                            1f to Color(5, 5, 6).copy(alpha = 0.66f),
-                        )
-
-                        else -> Brush.verticalGradient(
-                            0f to Color(38, 41, 46).copy(alpha = 0.58f),
-                            0.5f to Color(20, 22, 25).copy(alpha = 0.52f),
-                            1f to Color(12, 13, 15).copy(alpha = 0.60f),
-                        )
+                    } else {
+                        Brush.verticalGradient(0f to Palette.panelFill0, 0.5f to Palette.panelFill1, 1f to Palette.panelFill2)
                     }
                     onDrawBehind {
                         drawRect(fill)
+                        // The day's soft inner glow (panel-glow is clear at night, so nothing is drawn then).
                         if (!night) {
                             ellipseGlow(
-                                Color(0x13FFFFFF),
+                                Palette.panelGlow,
                                 Offset(size.width * 0.5f, size.height * 0.42f),
                                 size.width * 0.85f,
                                 size.height * 0.55f,
                             )
                         }
-                        drawLine(Color(0x0FFFFFFF), Offset(0f, 0.5f), Offset(size.width, 0.5f), 1f)
+                        drawLine(Palette.linePanelTop, Offset(0f, 0.5f), Offset(size.width, 0.5f), 1f)
                     }
                 },
             content = content,
@@ -653,29 +630,25 @@ fun FramedPanel(
     }
 }
 
-/** Text size › Small: all text at 88%. */
+/** Text size › Small: display and title-l at 88% (see text() in Theme.kt). Nothing else shrinks. */
 const val SMALL_TEXT = 0.88f
 
-/** Where a title bar sits. Each has its own height and font size, both shorter with Text size › Small. */
-enum class TitleKind(val height: Int, val font: Int) {
+/**
+ * Where a title tab sits: its bar [height] and its [glyph]. The title is 32/38 in every kind, and
+ * neither the bar nor the title shrinks at Text size › Small (Large grows the title inside the bar).
+ * The glyphs keep the sizes the tabs have always drawn; the system has no token for them.
+ */
+enum class TitleKind(val height: Dp, val glyph: Dp) {
     /** The big Home tiles. */
-    TILE(60, 28),
-    SMALL_TILE(60, 26),
+    TILE(Dims.sizeTabTile, 28.dp),
+    SMALL_TILE(Dims.sizeTabTile, 26.dp),
 
     /** Sheets and choosers. */
-    SHEET(54, 24),
+    SHEET(Dims.sizeTabSheet, 24.dp),
 
     /** App cards in All apps, tall and small. */
-    CARD(52, 24),
-    MINI(40, 19),
-}
-
-/** Title bar height and font size for [kind] at the current Text size. */
-@Composable
-fun titleSize(kind: TitleKind): Pair<Dp, Int> {
-    // The font shrinks through TextScale (see ts()); the bar shrinks with it.
-    val height = if (LocalPrefs.current.smallTitles) (kind.height * SMALL_TEXT).toInt() else kind.height
-    return height.dp to kind.font
+    CARD(Dims.sizeTabCard, 24.dp),
+    MINI(Dims.sizeTabMini, 24.dp),
 }
 
 /**
@@ -697,9 +670,8 @@ fun TabbedPanel(
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val (h, f) = titleSize(kind)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TitleTab(label, icon, primary, height = h, fontSize = f, onClick = onTitleClick, afterLabel = afterLabel, trailing = trailing)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Dims.space8)) {
+        TitleTab(label, icon, primary, kind = kind, onClick = onTitleClick, afterLabel = afterLabel, trailing = trailing)
         FramedPanel(Modifier.weight(1f).fillMaxWidth().then(panelModifier), elevated = elevated, solid = solid, content = content)
     }
 }
@@ -718,25 +690,33 @@ fun Tile(
     TabbedPanel(label, icon, primary, modifier.tap(label, onClick = onOpen), kind = kind, content = content)
 }
 
-private fun chromeStops(): Array<Pair<Float, Color>> = if (Night.on) {
-    arrayOf(
-        0f to Color(0xFF8E939B),
-        0.22f to Color(0xFF5A5F67),
-        0.48f to Color(0xFF26282C),
-        0.58f to Color(0xFF121316),
-        0.8f to Color(0xFF4A4F57),
-        1f to Color(0xFF7A7F87),
-    )
-} else {
-    arrayOf(
-        0f to Color(0xFFFAFBFC),
-        0.22f to Color(0xFFA9AFB8),
-        0.48f to Color(0xFF3A3E45),
-        0.58f to Color(0xFF1A1C20),
-        0.8f to Color(0xFF8E949D),
-        1f to Color(0xFFEEF0F3),
-    )
-}
+/** The chrome bezel's stops, lit from the top left. The tokens carry the night values. */
+private fun chromeStops(): Array<Pair<Float, Color>> = arrayOf(
+    0f to Palette.chromeBezel0,
+    0.22f to Palette.chromeBezel1,
+    0.48f to Palette.chromeBezel2,
+    0.58f to Palette.chromeBezel3,
+    0.8f to Palette.chromeBezel4,
+    1f to Palette.chromeBezel5,
+)
+
+// Ring geometry (one component's drawing, no tokens): the bezel is 5 dp wide and the gauge runs
+// 11 dp in from the outer edge: a 260° track from 140° (lower left) round the top, its first 65° lit.
+private val RING_BEZEL = 5.dp
+private val RING_ARC_INSET = 11.dp
+private const val ARC_START = 140f
+private const val ARC_TRACK = 260f
+private const val ARC_LIT = 65f
+
+// The well is recessed like an app face: well-2 at the top to well-1 at the bottom, a shade over
+// its top 30%, a 2 dp shadowed edge inside the top and a 1 dp lit lip inside the bottom. The edge
+// and the lip are arcs 140° long centred on the top (270°) and the bottom (90°).
+private val WELL_EDGE = 2.dp
+private val WELL_LIP = 1.dp
+private const val WELL_SHADE_STOP = 0.30f
+private const val WELL_EDGE_START = 200f
+private const val WELL_LIP_START = 20f
+private const val WELL_ARC_SWEEP = 140f
 
 /**
  * A round icon well in a thin chrome bezel, with a gauge-style arc: a faint 260° track open at the
@@ -753,7 +733,7 @@ fun ChromeRing(
     litLevel: (() -> Float)? = null,
 ) {
     ChromeRingBox(dia, lit, shadow, litLevel) {
-        Glyph(icon, glyph, Ink.bright, stroke = 1.5f, fill = fill)
+        Glyph(icon, glyph, Palette.inkBright, stroke = Dims.ringGlyphStroke.value, fill = fill)
     }
 }
 
@@ -775,48 +755,51 @@ fun ChromeRingBox(
     val accent = LocalPrefs.current.accent
     val night = Night.on
     val stops = chromeStops()
-    val litColor = if (night) accent.mix(Color.Black, 0.25f) else accent
-    val offColor = if (night) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.32f)
+    val litColor = AccentPalette.accentLit(accent, night)
+    val offColor = Palette.ringOff
     Box(
         Modifier
             .size(dia)
-            .then(if (shadow) Modifier.shadow(16.dp, CircleShape, clip = false) else Modifier)
+            .then(if (shadow) Modifier.shadow(Elevations.shadowRing, CircleShape, clip = false) else Modifier)
             .drawWithCache {
+                // Built from the size alone. The dial's scale is read while drawing (below), so its
+                // morph doesn't build every brush again on each frame.
                 val bezel = Brush.linearGradient(
                     *stops,
                     start = Offset(size.width * 0.25f, 0f),
                     end = Offset(size.width * 0.75f, size.height),
                 )
-                val well = Brush.radialGradient(
-                    0f to Color(0xFF4A4F57),
-                    0.38f to Color(0xFF23262B),
-                    0.72f to Color(0xFF0D0E11),
-                    1f to Color(0xFF050506),
-                    center = Offset(size.width * 0.38f, size.height * 0.28f),
-                    radius = size.width * 0.8f,
+                val bezelW = RING_BEZEL.toPx()
+                // Both fills run over the well itself, inside the bezel.
+                val wellTop = bezelW
+                val wellBottom = size.height - bezelW
+                val well = Brush.verticalGradient(listOf(Palette.well2, Palette.well1), startY = wellTop, endY = wellBottom)
+                val shade = Brush.verticalGradient(
+                    0f to Palette.appfaceRecessShade,
+                    WELL_SHADE_STOP to Color.Transparent,
+                    startY = wellTop,
+                    endY = wellBottom,
                 )
-                val u = inverseScale?.invoke() ?: 1f
-                val ring = 5.dp.toPx() * u
-                // The arc sits 11 dp in from the outer edge.
-                val inset = 11.dp.toPx() * u
-                val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
-                val tl = Offset(inset, inset)
-                val track = Stroke(2.dp.toPx() * u, cap = StrokeCap.Round)
-                val litStroke = Stroke(2.5.dp.toPx() * u, cap = StrokeCap.Round)
-                val shade = Brush.radialGradient(
-                    0.80f to Color.Transparent,
-                    1f to Color.Black.copy(alpha = 0.55f),
-                    center = Offset(size.width / 2f, size.height / 2f),
-                    radius = size.minDimension / 2f - ring,
-                )
+                val insetW = RING_ARC_INSET.toPx()
+                val edge = Stroke(WELL_EDGE.toPx(), cap = StrokeCap.Round)
+                val lip = Stroke(WELL_LIP.toPx(), cap = StrokeCap.Round)
+                val track = Stroke(Dims.ringTrackStroke.toPx(), cap = StrokeCap.Round)
+                val sweep = Stroke(Dims.ringSweepStroke.toPx(), cap = StrokeCap.Round)
                 onDrawBehind {
+                    // Only the dial has a scale, and only while it moves: then its widths are made per frame.
+                    val u = inverseScale?.invoke() ?: 1f
+                    val half = size.minDimension / 2f
+                    val wellR = half - bezelW * u
                     drawCircle(bezel)
-                    drawCircle(well, radius = size.minDimension / 2f - ring)
-                    drawCircle(shade, radius = size.minDimension / 2f - ring)
-                    drawArc(Color.White.copy(alpha = 0.12f), 140f, 260f, false, tl, arcSize, style = track)
+                    drawCircle(well, radius = wellR)
+                    drawCircle(shade, radius = wellR)
+                    ringArc(Palette.appfaceRecessEdge, WELL_EDGE_START, WELL_ARC_SWEEP, wellR, edge.scaled(u))
+                    ringArc(Palette.appfaceRecessLip, WELL_LIP_START, WELL_ARC_SWEEP, wellR, lip.scaled(u))
+                    val arcR = half - insetW * u
+                    ringArc(Palette.ringTrack, ARC_START, ARC_TRACK, arcR, track.scaled(u), inside = false)
                     // [litLevel] blends the arc from grey to the accent (the All apps dial turning red).
                     val k = litLevel?.invoke() ?: if (lit) 1f else 0f
-                    drawArc(lerp(offColor, litColor, k), 140f, 65f, false, tl, arcSize, style = litStroke)
+                    ringArc(lerp(offColor, litColor, k), ARC_START, ARC_LIT, arcR, sweep.scaled(u), inside = false)
                 }
             },
         contentAlignment = Alignment.Center,
@@ -824,28 +807,59 @@ fun ChromeRingBox(
     )
 }
 
+/** [this] stroke at [u] times its width (a new one only when [u] is not 1). */
+private fun Stroke.scaled(u: Float): Stroke = if (u == 1f) this else Stroke(width * u, cap = cap)
+
+/**
+ * An arc round the centre, [sweep] degrees from [start] (0 at three o'clock, clockwise). With
+ * [inside], [radius] is the circle the stroke lies just within; otherwise the stroke is centred on it.
+ */
+private fun DrawScope.ringArc(color: Color, start: Float, sweep: Float, radius: Float, stroke: Stroke, inside: Boolean = true) {
+    val r = if (inside) radius - stroke.width / 2f else radius
+    drawArc(color, start, sweep, false, Offset(center.x - r, center.y - r), Size(r * 2f, r * 2f), style = stroke)
+}
+
+/**
+ * Bumped when the wall clock may have jumped: the screen coming on after a sleep (a waiting
+ * coroutine doesn't count the time asleep) or the time or time zone being set. Each bump starts
+ * [rememberNow]'s minute again, so the strip shows the right time at once. Main thread only.
+ */
+object WallClock {
+    var changes by mutableIntStateOf(0)
+        private set
+
+    fun changed() {
+        changes++
+    }
+}
+
 @Composable
-fun rememberNow(): State<Long> = produceState(System.currentTimeMillis()) {
+fun rememberNow(): State<Long> = produceState(System.currentTimeMillis(), WallClock.changes) {
     while (true) {
         value = System.currentTimeMillis()
         delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
     }
 }
 
+/** The date as the strip and the menu bar both write it, US style: December 20, 2026. */
+const val DATE_PATTERN = "MMMM d, yyyy"
+
 fun clockText(now: Long, h24: Boolean): String = SimpleDateFormat(if (h24) "HH:mm" else "h:mm", Locale.ENGLISH).format(Date(now))
 
-fun dateText(now: Long): String = SimpleDateFormat("MMMM d, yyyy", Locale.ENGLISH).format(Date(now))
+fun dateText(now: Long): String = SimpleDateFormat(DATE_PATTERN, Locale.ENGLISH).format(Date(now))
 
 /**
- * The 84 dp top strip. On Home: the time and date. On other screens: the screen title. Quick
- * controls and Home sit on the driver's side (right by default, for right-hand drive).
+ * The 84 dp top strip. On Home: the time and date. On other screens: the screen title (title-l on
+ * every screen). Quick controls and Home sit on the driver's side (right by default, for right-hand
+ * drive).
  */
 @Composable
 fun TopStrip(
     /** The screen this strip belongs to. Its keys go by this, not by the screen that is showing. */
     screen: Screen,
     title: String? = null,
-    titleSize: Int = 30,
+    // TODO(WP4): remove. Every strip title is title-l now; kept only while Settings still passes it.
+    @Suppress("UNUSED_PARAMETER") titleSize: Int = 0,
     afterTitle: (@Composable () -> Unit)? = null,
     /** False leaves the Quick controls key out (Now playing has its own key there). */
     quickKey: Boolean = true,
@@ -857,7 +871,12 @@ fun TopStrip(
     val info: @Composable () -> Unit = {
         if (title != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BasicText(title, style = ts(titleSize, FontWeight.Medium, Ink.text), maxLines = 1)
+                BasicText(
+                    title,
+                    style = text(TypeScale.titleL, Palette.inkText, FontWeight.Medium),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 afterTitle?.invoke()
             }
         } else if (p.clockInBar) {
@@ -872,7 +891,7 @@ fun TopStrip(
         if (quickKey && screen != Screen.SETTINGS) StripKey(Glyphs.QUICK, "Quick controls") { st.quick = true }
         if (screen != Screen.HOME) StripKey(Glyphs.HOME, "Home", fill = true) { st.screen = Screen.HOME }
     }
-    Row(Modifier.fillMaxWidth().height(84.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(Dims.sizeStrip), verticalAlignment = Alignment.CenterVertically) {
         if (driverRight) {
             info()
             Spacer(Modifier.weight(1f))
@@ -885,35 +904,23 @@ fun TopStrip(
     }
 }
 
+/** The time (title, tabular figures, so nothing shifts as the minutes change), a faint divider and the date. */
 @Composable
 fun ClockAndDate(h24: Boolean) {
     val now by rememberNow()
-    val night = Night.on
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        BasicText(
-            clockText(now, h24),
-            // Tabular digits keep the clock the same width as the minutes change, so nothing shifts.
-            style = ts(28, FontWeight.Medium, Ink.strong).copy(fontFeatureSettings = "tnum"),
-            maxLines = 1,
-        )
-        Box(
-            Modifier.size(1.dp, 26.dp).background(
-                Brush.verticalGradient(
-                    0f to Color.Transparent,
-                    0.5f to Color.White.copy(alpha = if (night) 0.18f else 0.30f),
-                    1f to Color.Transparent,
-                ),
-            ),
-        )
-        BasicText(dateText(now), style = ts(28, FontWeight.Normal, Ink.sec), maxLines = 1)
+    val divider = Palette.clockDivider
+    val fade = remember(divider) { Brush.verticalGradient(listOf(Color.Transparent, divider, Color.Transparent)) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dims.space16)) {
+        BasicText(clockText(now, h24), style = text(TypeScale.title, Palette.inkStrong, FontWeight.Medium, tabular = true), maxLines = 1)
+        Box(Modifier.size(HAIRLINE, Dims.topStripDividerH).background(fade))
+        BasicText(dateText(now), style = text(TypeScale.body, Palette.inkSec), maxLines = 1)
     }
 }
 
+/** An 84 x 84 icon key in the top strip: Quick controls, Home. */
 @Composable
-fun StripKey(icon: String, label: String, fill: Boolean = false, current: Boolean = false, onClick: () -> Unit) {
-    val accent = LocalPrefs.current.accent
-    val color = if (current) accent.mix(Color.White, 0.35f) else Ink.strong
-    Box(Modifier.size(84.dp).tap(label, onClick = onClick), contentAlignment = Alignment.Center) {
-        Glyph(icon, 32.dp, color, fill = fill)
+fun StripKey(icon: String, label: String, fill: Boolean = false, onClick: () -> Unit) {
+    Box(Modifier.size(Dims.sizeStrip).tap(label, onClick = onClick), contentAlignment = Alignment.Center) {
+        Glyph(icon, Dims.space32, Palette.inkStrong, fill = fill)
     }
 }
