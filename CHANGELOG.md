@@ -8,7 +8,11 @@ This will be 0.2.0, the first public release.
 
 ### Added
 - Home: Radio, All apps, a phone tile (Apple CarPlay, Android Auto or Phone) and a My car tile
-  with your own text and photo. The top strip shows the time and date.
+  with your own text and photo, under the menu bar.
+- The menu bar on every screen, Home included: the time and date, Wi-Fi and Bluetooth marks, and
+  Quick controls, Back and Home keys on the driver's side. Home is underlined on Home, and Quick
+  controls while it is open. The other screens keep a strip under it with their title and their
+  own keys only.
 - Music card: while music plays, from Bluetooth or any app on the unit, the Radio tile shows the
   cover, the song and previous, play and next keys. Needs notification access.
 - Now playing: one screen for every source, with the cover, song, artist, album, progress and
@@ -34,10 +38,12 @@ This will be 0.2.0, the first public release.
 - This unit (Settings › Unit): the signals Imola Deck reads from the unit, each marked Working,
   Not seen yet or Not on this unit.
 - Open the phone app at start-up (Settings › Start-up, off by default): once per drive.
-- Menu bar in other apps (Settings › System, off by default): a slim bar with the clock and Quick
-  controls, Back and Home keys over other apps. It is an Android accessibility service that you
-  switch on yourself. Experimental: which app draws the reverse camera differs between units, so
-  check with the car parked that the bar never covers the camera before driving with it on.
+- Menu bar in other apps (Settings › System, on by default): the same bar over other apps, so it
+  is on every screen. It hides for the reverse camera, and for CarPlay and Android Auto, which draw
+  their own bars. It is an Android accessibility service: Imola Deck switches it on by itself where
+  the unit allows that, and otherwise the first run and Settings open Android's Accessibility page.
+  Experimental: which app draws the reverse camera differs between units, so check with the car
+  parked that the bar never covers the camera before driving with it on.
 - Unit report (Settings › System): what the GitHub "My unit" form asks for, line by line in the
   form's order, with the form's address written out. Copy it by hand or take a photo of the
   screen. It shows no serial number, Android ID or Bluetooth/Wi-Fi address.
@@ -56,6 +62,8 @@ This will be 0.2.0, the first public release.
   rename) and the Navigation app row in Settings › Apps are gone; earlier edits are cleared once.
 - Menu bar in other apps shows the date beside the clock, and turns to its night colours with the
   launcher, also while the launcher is hidden behind another app.
+- Settings › Home screen › Clock chooses 12-hour or 24-hour only: the clock is always in the menu
+  bar, so its Off choice is gone (and is cleared from the saved settings once).
 - The health log no longer says Android asked Imola Deck to free memory each time another app
   comes to the front.
 

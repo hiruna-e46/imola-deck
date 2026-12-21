@@ -73,18 +73,23 @@ All apps shows your 5 most used apps first, then every app from A to Z. Until yo
 few, the apps for driving fill the top five. It has three layouts: List (a list on an arc beside
 a dial that is the Home button), Cards and Grid.
 
-Quick controls, the key in the top strip, holds Wi-Fi, Bluetooth, hotspot status, a shortcut to
+The menu bar runs along the top of every screen, Home included: the time and date, Wi-Fi and
+Bluetooth marks, and Quick controls, Back and Home keys on the driver's side.
+
+Quick controls, the key in the menu bar, holds Wi-Fi, Bluetooth, hotspot status, a shortcut to
 the unit's sound page and Night mode. Settings opens from there. It has two tabs: Imola Deck
 (Display, Home screen, Apps, Start-up, System) and Unit (tiles that open the unit's own pages).
 
 Every screen mirrors for left-hand and right-hand drive. Text is never smaller than 24 (on a
 1024×600 screen), and the main text on each screen is 32; Settings › Display › Text size › Large
-makes it bigger. The menu bar in other apps is the exception: its text scales with the height of
-the unit's status bar, which it covers.
+makes it bigger. The menu bar is the exception: it is as tall as the unit's status bar, and its
+text scales with that height.
 
-Menu bar in other apps (Settings › System, off by default) draws a slim bar with the clock and
-Quick controls, Back and Home keys over other apps, for units with no Back button. It is
-experimental. See Known limits.
+Menu bar in other apps (Settings › System, on by default) draws the same bar over other apps, so
+it is on every screen, also on units with no Back button. It hides for the reverse camera and for
+CarPlay and Android Auto, which draw their own bars. It is an Android accessibility service:
+Imola Deck switches it on by itself where the unit allows that, and otherwise the first run opens
+Android's Accessibility page for you to switch it on. It is experimental. See Known limits.
 
 ## Install
 
@@ -144,7 +149,8 @@ locked while moving.
 
 - Menu bar in other apps must not cover the reverse camera, and how a unit shows its camera differs.
   On the tested unit the camera gives no signal an app can see, so whether the bar stays out of
-  its way there is not yet confirmed. Check with the car parked before driving with the bar on.
+  its way there is not yet confirmed. The bar is on by default: check with the car parked before
+  driving, and switch it off in Settings › System if it ever covers the camera.
 - Door, temperature and other CAN readouts are not shown. The CAN box gives them only to the
   unit's built-in apps.
 - Night mode › Sunset works from the unit's time zone, not its location. Far from the zone's

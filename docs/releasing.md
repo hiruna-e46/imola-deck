@@ -109,23 +109,30 @@ counts as not run. A bug found in the car adds a step here in the same change as
 4. Play music. The Music card shows the song; its keys work; Now playing opens.
 5. Open Quick controls. Switch Bluetooth off and on.
 6. Drive off. Nothing locks or closes: Settings and the My car editor work as they do parked.
-7. With the bar on: it shows over another app, with the right time, and hides on Home.
-8. With the bar on and another app in front, select reverse while parked. The bar must not sit
-   on the camera picture.
-9. Save a Discover log. Open it and search for your phone's name, the unit's Bluetooth name and
-   an address.
+7. The menu bar is at the top of Home, All apps (List, Cards and Grid), Settings, Now playing,
+   the My car editor and the first run, with the right time and date. Its Back key steps back as
+   the unit's Back does, its Home key goes Home, and its Quick controls key opens and closes Quick
+   controls just under the bar. Home is underlined on Home. Repeat with Text size › Large: nothing
+   is cut off, and lists scroll.
+8. Open another app. The same bar shows over it, in the same place, with no second bar on Home
+   when you come back. It is not shown over CarPlay or Android Auto.
+9. With another app in front, select reverse while parked. The menu bar must not sit on the
+   camera picture.
+10. Save a Discover log. Open it and search for your phone's name, the unit's Bluetooth name and
+    an address.
 
 ### B. Before a release (about twenty minutes more)
 
-10. Wake after a short stop and after a night parked. The launcher is in front; the phone app
+11. Wake after a short stop and after a night parked. The launcher is in front; the phone app
     opens only if Start-up says so.
-11. Uninstall, install fresh, answer the first-run questions, then install the update over it.
-    Settings, the My car photo and notification access survive the update.
-12. Every Settings row once.
-13. Night mode with the headlights on and off, by day and after dark.
-14. The phone tile with the phone connected and not connected.
-15. My car editor: a large photo, a cut-out, and a cancelled picker.
-16. Reset all settings. The car photo, the driver side, the first-run answers and the most used
+12. Uninstall, install fresh, answer the first-run questions (the Menu bar in other apps card
+    starts on), then install the update over it. Settings, the My car photo and notification
+    access survive the update.
+13. Every Settings row once.
+14. Night mode with the headlights on and off, by day and after dark.
+15. The phone tile with the phone connected and not connected.
+16. My car editor: a large photo, a cut-out, and a cancelled picker.
+17. Reset all settings. The car photo, the driver side, the first-run answers and the most used
     apps stay.
-17. Diagnostics, Unit check and Discover open, record and save. The Unit report's lines match
+18. Diagnostics, Unit check and Discover open, record and save. The Unit report's lines match
     the "My unit" form and show no serial number or address.
