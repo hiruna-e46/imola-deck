@@ -167,7 +167,7 @@ enum class FlatKeySize(val height: Dp, val glyph: Dp) {
     /** On a page (the My car editor). */
     Page(Dims.sizeButtonLarge, 24.dp),
 
-    /** The whole touch height, padding 20: the first-run footer (Skip set-up, Back), a page's key row (Open app). */
+    /** The whole touch height, padding 20: the first-run footer (Skip set-up, Back). */
     Touch(Dims.sizeTouch, 22.dp),
 }
 

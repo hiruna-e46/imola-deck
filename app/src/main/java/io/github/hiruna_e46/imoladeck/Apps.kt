@@ -225,10 +225,10 @@ object AppRepo {
 /**
  * Opens [app] and, if Android took it, counts the launch for "your 5 most used" in All apps
  * (AppUsage). Every app the driver opens from Imola Deck goes through here: All apps, the Home
- * tiles (through openRole), the role chooser, Now playing's Open app. CarPlay opening by itself
+ * tiles (through openRole), the role chooser. CarPlay opening by itself
  * at the start of a drive does not (MainActivity.openCarplay): the driver didn't choose it, and
  * counting it would put the phone app first for everyone who has it on. [byPackage] opens the
- * package's own start screen, as the Home tiles and Now playing always have, instead of the
+ * package's own start screen, as the Home tiles always have, instead of the
  * entry's activity.
  */
 fun launchApp(context: Context, prefs: Prefs, app: AppEntry, byPackage: Boolean = false): Boolean {

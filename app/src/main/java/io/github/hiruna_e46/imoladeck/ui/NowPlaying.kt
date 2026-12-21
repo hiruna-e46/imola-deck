@@ -29,7 +29,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -38,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import io.github.hiruna_e46.imoladeck.NowPlaying
 import io.github.hiruna_e46.imoladeck.Radios
 import io.github.hiruna_e46.imoladeck.UnitData
-import io.github.hiruna_e46.imoladeck.launchApp
 import io.github.hiruna_e46.imoladeck.ui.theme.Dims
 import io.github.hiruna_e46.imoladeck.ui.theme.Palette
 import io.github.hiruna_e46.imoladeck.ui.theme.TypeScale
@@ -48,8 +46,8 @@ import kotlinx.coroutines.delay
  * Now playing: Imola Deck's own screen for whatever is playing, opened by the Music card.
  *
  * It shows what the app that is playing reports and nothing more: a source that sends no cover gets
- * the note picture, and one that sends no length or position gets no progress line. Bluetooth music
- * has no screen of its own to open; any other app gets an "Open app" key in the row under the menu bar.
+ * the note picture, and one that sends no length or position gets no progress line. It has no key
+ * to open the playing app; All apps opens it.
  *
  * The cover sits on the far side and the three keys nearest the driver, as on Home.
  */
@@ -57,7 +55,6 @@ import kotlinx.coroutines.delay
 fun ColumnScope.NowPlayingScreen() {
     val st = LocalLauncher.current
     val p = LocalPrefs.current
-    val ctx = LocalContext.current
     val live = UnitData.music
     // The last song stays up through the short gap some apps leave between two songs. Kept by an
     // effect, not written while composing.
@@ -72,17 +69,8 @@ fun ColumnScope.NowPlayingScreen() {
     val m = live ?: last
     val bluetooth = m?.pkg == BLUETOOTH_PKG
     val app = if (m == null || bluetooth) null else st.apps.firstOrNull { it.pkg == m.pkg }
-    // The page's name is in the menu bar. Its one key, Open app, has a row of its own, kept when
-    // there is no app to open (Bluetooth), so the page doesn't move when the source changes.
-    PageKeys(
-        end = {
-            if (app != null) {
-                FlatKey(Glyphs.OPEN, "Open app", size = FlatKeySize.Touch, trailing = true, a11y = "Open ${app.label}") {
-                    launchApp(ctx, p, app, true)
-                }
-            }
-        },
-    )
+    // The page's name is in the menu bar; the page starts a margin under it, as Home does.
+    Spacer(Modifier.height(Dims.sizeMargin))
     if (m == null) return
     val cover: @Composable () -> Unit = { Cover(m) }
     val details: @Composable (Modifier) -> Unit = { mod ->
@@ -147,8 +135,8 @@ fun ColumnScope.NowPlayingScreen() {
             }
         }
     }
-    // With Large text the details need every bit of height under the menu bar and the key row, so
-    // the row starts right under the key row instead of 10 below it.
+    // With Large text the details need every bit of height under the menu bar, so the row starts
+    // right under the margin instead of 10 below it.
     Row(
         Modifier.weight(1f).fillMaxWidth().then(if (p.largeText) Modifier else Modifier.padding(top = Dims.space10)),
         horizontalArrangement = Arrangement.spacedBy(Dims.nowPlayingRowGap),

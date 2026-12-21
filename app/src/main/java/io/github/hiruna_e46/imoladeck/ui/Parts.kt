@@ -846,7 +846,7 @@ fun dateText(now: Long): String = SimpleDateFormat(DATE_PATTERN, Locale.ENGLISH)
 
 /**
  * A page's own keys, in a row under the menu bar, which has the page's name: [start] on the far
- * side (Settings' tabs), [end] on the driver's side (Now playing's Open app); right-hand drive puts
+ * side (Settings' tabs), [end] on the driver's side; right-hand drive puts
  * the driver's side on the right. As tall as a touch area, so each key keeps its 76 dp. Pages with
  * no keys of their own have no row, and start a margin under the bar, as Home does.
  */

@@ -12,7 +12,8 @@ This will be 0.2.0, the first public release.
 - The menu bar on every screen, Home included: the time and date, Wi-Fi and Bluetooth marks, and
   Quick controls, Back and Home keys on the driver's side. Quick controls is underlined while it is
   open. On Imola Deck's other screens the screen's name takes the date's place, so they need no
-  title of their own; Settings and Now playing keep their own keys in a row under the bar.
+  title of their own; Settings keeps its two tabs in a row under the bar. Now playing has no Open
+  app key.
 - Music card: while music plays, from Bluetooth or any app on the unit, the Radio tile shows the
   cover, the song and previous, play and next keys. Needs notification access.
 - Now playing: one screen for every source, with the cover, song, artist, album, progress and
