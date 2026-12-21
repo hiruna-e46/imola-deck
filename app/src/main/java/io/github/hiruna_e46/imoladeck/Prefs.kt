@@ -47,7 +47,6 @@ class Prefs(context: Context) {
 
     var accentArgb by intPref("accent", DEFAULT_ACCENT_ARGB)
     var lighting by boolPref("lighting", true)
-    var fullscreen by boolPref("fullscreen", true)
 
     /** Open CarPlay at the start of each drive. Off unless the driver asks for it: the unit starts on Home. */
     var autostartCarplay by boolPref("autostart", false)
@@ -247,11 +246,12 @@ internal object PrefsCleanup {
      * The keys each version took out. 2 (Dec 2026): the hidden title sheen switch (`gloss`) and the
      * All apps edits, which "your 5 most used" replaced (the Navigation app, pins, hidden apps and
      * the driver's own names). Old edits are ignored, not carried over. 4 (21 Dec 2026): the Clock
-     * row's Off (`clock_bar`): the menu bar is on every screen now, and always shows the clock.
+     * row's Off (`clock_bar`) and Full screen (`fullscreen`): the menu bar is on every screen now,
+     * always shows the clock and takes the place of Android's bars, so Imola Deck is always full screen.
      */
     private val REMOVED = mapOf(
         2 to listOf("gloss", "nav_pkg", "app_pins", "app_hidden", "app_names"),
-        4 to listOf("clock_bar"),
+        4 to listOf("clock_bar", "fullscreen"),
     )
 
     /** The keys each version moved to the usage file ([Prefs.USAGE_FILE]). 3 (Dec 2026): the launch history. */

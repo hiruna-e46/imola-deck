@@ -361,7 +361,6 @@ private fun StartupSection() {
 private fun SystemSection(ctx: Context) {
     val p = LocalPrefs.current
     val st = LocalLauncher.current
-    SettingRow("Full screen", "Hides Android’s status and navigation bars") { Switch(p.fullscreen, "Full screen") { p.fullscreen = it } }
     // Read again each time Imola Deck comes back from Android's page.
     val isHome = remember(st.resumes) { AppRepo.isDefaultHome(ctx) }
     SettingRow("Default home app", if (isHome) "Yes: the Home key opens Imola Deck" else "Not yet: the Home key opens another app") {

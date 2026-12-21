@@ -51,6 +51,8 @@ This will be 0.2.0, the first public release.
   launcher can read and do on this unit, and the Discover logger for adding support for a unit.
 
 ### Changed
+- Imola Deck is always full screen: its menu bar takes the place of Android's status and
+  navigation bars, so the Full screen setting is gone.
 - A new look from the Imola Deck design system: new buttons and switches, status tags such as
   Working and Not seen yet, every message in one band along the bottom of the screen, app faces
   set into the panel, and step dots in the first run.

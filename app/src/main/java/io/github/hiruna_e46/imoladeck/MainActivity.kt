@@ -169,7 +169,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             // Still to do (audit Q18): move these effects into LauncherEffects() and the overlays below
             // into Overlays(), so a message or an app tap doesn't run this whole root again.
-            LaunchedEffect(prefs.fullscreen, Typing.active) { applyBars(prefs.fullscreen, Typing.active) }
+            LaunchedEffect(Typing.active) { applyBars(Typing.active) }
             LaunchedEffect(state.screen) {
                 HealthLog.add("SCREEN", state.screen.name.lowercase())
                 state.sheet = null
@@ -364,7 +364,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        applyBars(prefs.fullscreen)
+        applyBars()
         state.resumes++
         // Back from one of Android's pages after the first run: open the next one, after a moment on Home.
         // Not if the first run was minutes ago (the driver left the pages).
@@ -388,7 +388,7 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
-            applyBars(prefs.fullscreen)
+            applyBars()
             // A last chance to notice the wake if the screen-on broadcast is slow.
             handleWake()
         }
@@ -516,23 +516,20 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Full screen hides both bars. While a text field is being typed in, the navigation bar comes
-     * back, so the unit's keyboard sits above it instead of running off the bottom of the screen.
-     * The layout doesn't move: the bar is drawn over it.
+     * Imola Deck is always full screen: its own menu bar takes the place of Android's status and
+     * navigation bars. While a text field is being typed in, the navigation bar comes back, so the
+     * unit's keyboard sits above it instead of running off the bottom of the screen. The layout
+     * doesn't move: the bar is drawn over it.
      */
-    private fun applyBars(fullscreen: Boolean, typing: Boolean = Typing.active) {
-        WindowCompat.setDecorFitsSystemWindows(window, !fullscreen)
+    private fun applyBars(typing: Boolean = Typing.active) {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         val controller = WindowCompat.getInsetsController(window, window.decorView)
-        if (fullscreen) {
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.statusBars())
-            if (typing) {
-                controller.show(WindowInsetsCompat.Type.navigationBars())
-            } else {
-                controller.hide(WindowInsetsCompat.Type.navigationBars())
-            }
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.statusBars())
+        if (typing) {
+            controller.show(WindowInsetsCompat.Type.navigationBars())
         } else {
-            controller.show(WindowInsetsCompat.Type.systemBars())
+            controller.hide(WindowInsetsCompat.Type.navigationBars())
         }
     }
 
