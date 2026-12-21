@@ -58,6 +58,8 @@ This will be 0.2.0, the first public release.
   set into the panel, and step dots in the first run.
 - Bigger text: nothing is smaller than 24, and the main text on each screen is 32. Text size ›
   Large makes every screen bigger; Small now shrinks only the largest titles.
+- Secondary text (the hint under a setting, sub-labels, captions and status lines) is a quieter
+  grey, so the main text stands out.
 - The driving lock is removed: Settings, the My car editor, the first run and All apps no longer
   lock or close while the car moves.
 - All apps is your 5 most used apps, then every app from A to Z. Editing All apps (pin, hide,

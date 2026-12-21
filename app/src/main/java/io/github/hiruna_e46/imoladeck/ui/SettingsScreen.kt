@@ -880,7 +880,8 @@ private fun disclaimerStyle() = text(TypeScale.body, Palette.inkSec)
 
 private fun licenceTitleStyle() = text(TypeScale.body, Palette.inkText, FontWeight.SemiBold)
 
-private fun licenceStyle() = text(TypeScale.body, Palette.inkSoft)
+/** The licence text under each title: secondary text, in the same grey as the disclaimer above it. */
+private fun licenceStyle() = text(TypeScale.body, Palette.inkSec)
 
 @Composable
 private fun Fact(label: String, value: String) {

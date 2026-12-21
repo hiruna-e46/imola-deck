@@ -24,17 +24,17 @@ object Palette {
     /** Symbols on rings and media keys, selected first-run answers. Theme.kt:34 */
     val inkBright: Color get() = if (Night.on) Color(0xFFBCC0C6) else Color(0xFFF4F5F7)
 
-    /** Secondary text: date, sub-labels, quiet glyphs. Theme.kt:38 */
-    val inkSec: Color get() = if (Night.on) Color(0xFFA3A7AF) else Color(0xFFB8BCC2)
+    /** Secondary text: sub-labels, captions, status lines, quiet glyphs. Grey, clearly quieter than ink-text, and still at least 4.5:1 on the lightest row face (WCAG and Google's Design for Driving): day 4.95:1 on row-neutral-start #2e3136, night 4.55:1 on #26292e. Theme.kt:38 */
+    val inkSec: Color get() = if (Night.on) Color(0xFF8C9097) else Color(0xFF9AA0A8)
 
-    /** Artist line, chevrons in value buttons, licence text. Theme.kt:39 */
+    /** Artist line, chevrons in value buttons. Theme.kt:39 */
     val inkSoft: Color get() = if (Night.on) Color(0xFF9EA2A9) else Color(0xFFC9CCD1)
 
     /** Placeholders, diagnostics text, empty-state glyphs. Theme.kt:40 */
     val inkMuted: Color get() = if (Night.on) Color(0xFF8C9097) else Color(0xFFA3A7AF)
 
-    /** Hints under setting names. Theme.kt:43 */
-    val inkHint: Color get() = if (Night.on) Color(0xFF8C9097) else Color(0xFFA6ABB3)
+    /** Hints: the line under a setting or title that explains it. The same grey as ink-sec, at least 4.5:1 on the lightest row face: day 4.95:1 on row-neutral-start #2e3136, night 4.55:1 on #26292e. Theme.kt:43 */
+    val inkHint: Color get() = if (Night.on) Color(0xFF8C9097) else Color(0xFF9AA0A8)
 
     /** Report note line; not night-switched. Theme.kt:44, UnitReport.kt:169 */
     val inkFaint = Color(0xFF8F949C)

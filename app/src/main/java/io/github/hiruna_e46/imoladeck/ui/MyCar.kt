@@ -332,7 +332,7 @@ fun ColumnScope.CarEditor() {
             if (busy) {
                 BasicText(
                     "Preparing photo…",
-                    style = text(TypeScale.body, Palette.inkText),
+                    style = text(TypeScale.body, Palette.inkSec),
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = Dims.space16),
                 )
             }
