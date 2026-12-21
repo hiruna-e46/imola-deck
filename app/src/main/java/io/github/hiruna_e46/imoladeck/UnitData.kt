@@ -73,9 +73,6 @@ object UnitData {
     var speed by mutableIntStateOf(-1)
         private set
 
-    /** True while the car counts as moving: Settings and the My car editor are closed. See [Motion] for the rules. */
-    var moving by mutableStateOf(false)
-        private set
     // "Since the unit came on" below means since this drive began (see [onNewDrive]), or since
     // Imola Deck started if that was later.
 
@@ -111,13 +108,14 @@ object UnitData {
     var musicPossible by mutableStateOf(true)
         private set
 
-    private val motion = Motion()
-
     /** Keep a paused song on Home for this long before the tile goes back to Radio. */
     private const val PAUSED_KEEP_MS = 5 * 60_000L
 
     /** A cover read from another app is scaled down to about this many pixels on its longer side. */
     private const val ART_MAX_PX = 512
+
+    /** Above this many km/h a speed reading is the CAN box saying "no reading". */
+    private const val MAX_KMH = 400
 
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
@@ -461,12 +459,11 @@ object UnitData {
                         val raw = i.extras?.get("driving_speed") ?: return
                         val v = ((raw as? Number)?.toFloat() ?: raw.toString().toFloatOrNull() ?: return).roundToInt()
                         speed = v
-                        // "No reading" values (negative or absurd, see Motion) don't count as a signal.
-                        if (v in 0..Motion.MAX_KMH) {
+                        // "No reading" values (negative or absurd) don't count as a signal.
+                        if (v in 0..MAX_KMH) {
                             speedSeen = true
                             if (prefs?.seenSpeed == false) prefs?.seenSpeed = true
                         }
-                        noteMoving(motion.onSpeed(v, SystemClock.elapsedRealtime()))
                     }
 
                     "android.net.wifi.WIFI_HOTSPOT_CLIENTS_IP_READY" -> {
@@ -482,23 +479,9 @@ object UnitData {
         ContextCompat.registerReceiver(app, r, f, ContextCompat.RECEIVER_EXPORTED)
     }
 
-    /**
-     * Each change goes into the health log, so a log of a drive shows when Settings was locked.
-     * Only the two words: no speed and no place.
-     */
-    private fun noteMoving(now: Boolean) {
-        if (now == moving) return
-        moving = now
-        HealthLog.add("DRIVE", if (now) "Moving: Settings rows and the My car editor are locked" else "Stopped: unlocked")
-    }
-
-    /** Once a second: let a stale speed reading lapse, and drop a long-paused song. */
+    /** Once a second: drop a long-paused song. */
     private val tick = object : Runnable {
         override fun run() {
-            if (moving && !motion.onTick(SystemClock.elapsedRealtime())) {
-                if (motion.lostSignal) HealthLog.add("ERROR", "Speed readings stopped while moving; treating the car as parked")
-                noteMoving(false)
-            }
             // The pause has run out: the card goes, or moves to an app that is still playing.
             if (music?.playing == false && followed?.pausedRecently(SystemClock.elapsedRealtime()) != true) repick()
             main.postDelayed(this, 1000L)

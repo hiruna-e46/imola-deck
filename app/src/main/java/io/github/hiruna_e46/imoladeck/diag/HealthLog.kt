@@ -23,8 +23,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
 
-// TODO(WP4): drop the DRIVE line below together with UnitData.noteMoving, the last thing that writes it.
-
 /**
  * Imola Deck's own health log: everything that happens inside the launcher, always on, kept on disk so
  * it survives a crash and a restart. Discover shows it live while recording and adds it to its
@@ -37,8 +35,6 @@ import java.util.concurrent.locks.ReentrantLock
  * - ERROR: problems Imola Deck caught and survived (a setting it couldn't read, say).
  * - LOG:   warnings and errors Android itself wrote for Imola Deck's process (its own logcat).
  * - LIFE:  the launcher's screen being created, shown, hidden; Android running short of memory.
- * - DRIVE: the car starting to move and coming to rest, as the Settings lock sees it (the two
- *          words only: no speed, no place).
  * - SCREEN, PREF: which Imola Deck screen is showing and which setting changed, for context.
  *
  * Android 9 doesn't let an app read other apps' crashes (that needs adb), so this covers Imola Deck
