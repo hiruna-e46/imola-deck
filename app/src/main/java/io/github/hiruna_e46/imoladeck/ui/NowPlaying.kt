@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import io.github.hiruna_e46.imoladeck.NowPlaying
 import io.github.hiruna_e46.imoladeck.Radios
 import io.github.hiruna_e46.imoladeck.UnitData
+import io.github.hiruna_e46.imoladeck.launchApp
 import io.github.hiruna_e46.imoladeck.ui.theme.Dims
 import io.github.hiruna_e46.imoladeck.ui.theme.Palette
 import io.github.hiruna_e46.imoladeck.ui.theme.TypeScale
@@ -46,8 +48,8 @@ import kotlinx.coroutines.delay
  * Now playing: Imola Deck's own screen for whatever is playing, opened by the Music card.
  *
  * It shows what the app that is playing reports and nothing more: a source that sends no cover gets
- * the note picture, and one that sends no length or position gets no progress line. It has no key
- * to open the playing app; All apps opens it.
+ * the note picture, and one that sends no length or position gets no progress line. When the
+ * playing app has a screen of its own, the source line above the song is the key that opens it.
  *
  * The cover sits on the far side and the three keys nearest the driver, as on Home.
  */
@@ -55,6 +57,7 @@ import kotlinx.coroutines.delay
 fun ColumnScope.NowPlayingScreen() {
     val st = LocalLauncher.current
     val p = LocalPrefs.current
+    val ctx = LocalContext.current
     val live = UnitData.music
     // The last song stays up through the short gap some apps leave between two songs. Kept by an
     // effect, not written while composing.
@@ -79,40 +82,54 @@ fun ColumnScope.NowPlayingScreen() {
             mod.then(if (p.largeText) Modifier.fillMaxHeight() else Modifier.height(Dims.nowPlayingCover)),
             verticalArrangement = Arrangement.spacedBy(Dims.space14),
         ) {
-            Row(
-                Modifier.height(Dims.sizeControl),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Dims.space12),
-            ) {
-                Glyph(if (bluetooth) Glyphs.BLUETOOTH else Glyphs.NOTE, Dims.space24, Palette.inkSec)
-                val source = when {
-                    bluetooth -> Radios.bluetoothDevice?.let { "Bluetooth · $it" } ?: "Bluetooth"
-                    else -> app?.label ?: "Music app"
+            // The source line and the song text in one group: the source's touch height already
+            // leaves the gap under its face.
+            Column {
+                // The source line, a touch area tall for every source so the page doesn't move when
+                // it changes. For an app with a screen of its own, the line is the key that opens it.
+                Box(Modifier.height(Dims.sizeTouch), contentAlignment = Alignment.CenterStart) {
+                    if (app != null) {
+                        FlatKey(
+                            Glyphs.NOTE,
+                            app.label,
+                            fit = FlatKeyFit.FlushStart,
+                            trailingGlyph = Glyphs.OPEN,
+                            a11y = "Open ${app.label}",
+                        ) { launchApp(ctx, p, app, true) }
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Dims.space12),
+                        ) {
+                            Glyph(if (bluetooth) Glyphs.BLUETOOTH else Glyphs.NOTE, Dims.space24, Palette.inkSec)
+                            val source = if (bluetooth) Radios.bluetoothDevice?.let { "Bluetooth · $it" } ?: "Bluetooth" else "Music app"
+                            BasicText(source, style = text(TypeScale.body, Palette.inkSec), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
-                BasicText(source, style = text(TypeScale.body, Palette.inkSec), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(Dims.space6)) {
-                BasicText(
-                    m.title,
-                    style = text(TypeScale.display, Palette.inkStrong, FontWeight.SemiBold),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (m.artist.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dims.space6)) {
                     BasicText(
-                        m.artist,
-                        style = text(TypeScale.bodyL, Palette.inkText, FontWeight.Normal),
-                        maxLines = 1,
+                        m.title,
+                        style = text(TypeScale.display, Palette.inkStrong, FontWeight.SemiBold),
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                }
-                if (m.album.isNotEmpty()) {
-                    BasicText(
-                        m.album,
-                        style = text(TypeScale.body, Palette.inkSec),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (m.artist.isNotEmpty()) {
+                        BasicText(
+                            m.artist,
+                            style = text(TypeScale.bodyL, Palette.inkText, FontWeight.Normal),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (m.album.isNotEmpty()) {
+                        BasicText(
+                            m.album,
+                            style = text(TypeScale.body, Palette.inkSec),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.weight(1f))
