@@ -22,9 +22,13 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import io.github.hiruna_e46.imoladeck.AppRepo
 import io.github.hiruna_e46.imoladeck.Boot
+import io.github.hiruna_e46.imoladeck.Night
 import io.github.hiruna_e46.imoladeck.Prefs
+import io.github.hiruna_e46.imoladeck.UnitData
 import io.github.hiruna_e46.imoladeck.diag.Discover
 import io.github.hiruna_e46.imoladeck.diag.HealthLog
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 
 /**
  * The bar in other apps: Imola Deck's own flat bar, drawn over the unit's status bar while another
@@ -91,6 +95,9 @@ class BarService : AccessibilityService() {
         private var last: Any? = null
         override fun run() {
             val v = view ?: return
+            // Night is kept current for the whole process by NightWatch; looking again here means
+            // the bar never waits for its 30 s tick to change its inks (sunset, headlights).
+            NightWatch.refresh()
             val now = v.snapshot()
             if (now != last) {
                 last = now
@@ -103,6 +110,8 @@ class BarService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         prefs = Boot.init(applicationContext)
+        // The bar follows night while the launcher is hidden behind another app, or not running at all.
+        NightWatch.start(applicationContext, prefs)
         instance = this
         running = true
         connectedAt = SystemClock.elapsedRealtime()
@@ -531,3 +540,45 @@ class BarService : AccessibilityService() {
 }
 
 enum class BarKey { QUICK, BACK, HOME }
+
+/**
+ * Keeps [Night] current for the whole process. The launcher, the menu bar and its Quick controls
+ * all read Night.on, and the bar has to turn to its night inks at sunset even while the launcher is
+ * hidden behind another app or was never opened (audit Q16). Whichever of them starts first starts
+ * it; from then on it looks again every 30 s on the main thread, for as long as the process lives.
+ */
+// TODO(WP4): move this into Night.kt and start it from Boot.init, so nothing in bar/ owns it.
+object NightWatch {
+    private const val TICK_MS = 30_000L
+    private val main = Handler(Looper.getMainLooper())
+    private var prefs: Prefs? = null
+
+    private val tick = object : Runnable {
+        override fun run() {
+            refresh()
+            main.postDelayed(this, TICK_MS)
+        }
+    }
+
+    /** Starts the 30 s look once per process (later calls do nothing). Call on the main thread. */
+    fun start(context: Context, prefs: Prefs) {
+        if (this.prefs != null) return
+        this.prefs = prefs
+        val app = context.applicationContext
+        main.post(tick)
+        // The sunset table is read off the main thread once; until it is in, Night uses its fallback.
+        MainScope().launch {
+            Night.load(app)
+            refresh()
+        }
+    }
+
+    /**
+     * Works night out again now: the night setting or the headlights changed, the clock or the time
+     * zone changed, or the screen came on. Cheap (sun maths only); call on the main thread.
+     */
+    fun refresh() {
+        val p = prefs ?: return
+        Night.update(p.nightMode, UnitData.headlights)
+    }
+}

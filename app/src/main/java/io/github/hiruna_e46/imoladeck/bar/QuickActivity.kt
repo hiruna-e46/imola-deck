@@ -10,21 +10,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import io.github.hiruna_e46.imoladeck.AppRepo
 import io.github.hiruna_e46.imoladeck.Boot
 import io.github.hiruna_e46.imoladeck.MainActivity
-import io.github.hiruna_e46.imoladeck.Night
 import io.github.hiruna_e46.imoladeck.UnitData
 import io.github.hiruna_e46.imoladeck.diag.HealthLog
 import io.github.hiruna_e46.imoladeck.ui.DesignScale
 import io.github.hiruna_e46.imoladeck.ui.LocalPrefs
 import io.github.hiruna_e46.imoladeck.ui.QuickControls
+import io.github.hiruna_e46.imoladeck.ui.theme.Dims
 import java.lang.ref.WeakReference
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -39,6 +37,7 @@ class QuickActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = Boot.init(applicationContext)
+        NightWatch.start(applicationContext, prefs)
         current = WeakReference(this)
         // Drawn edge to edge, so the dimming reaches under the bar.
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -48,17 +47,11 @@ class QuickActivity : ComponentActivity() {
         }
         val barPx = BarService.barHeightPx(this)
         setContent {
-            // Night mode can be changed from here, so it is worked out here too.
-            LaunchedEffect(prefs.nightMode, UnitData.headlights) {
-                Night.load(applicationContext)
-                while (true) {
-                    Night.update(prefs.nightMode, UnitData.headlights)
-                    delay(30_000L)
-                }
-            }
+            // Night mode can be changed from here: the change shows at once, not at NightWatch's next look.
+            LaunchedEffect(prefs.nightMode, UnitData.headlights) { NightWatch.refresh() }
             CompositionLocalProvider(LocalPrefs provides prefs) {
                 DesignScale {
-                    val top = with(LocalDensity.current) { barPx.toDp() } + 14.dp
+                    val top = with(LocalDensity.current) { barPx.toDp() } + Dims.space14
                     QuickControls(
                         apps = apps,
                         top = top,
