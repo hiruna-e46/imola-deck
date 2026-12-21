@@ -431,14 +431,13 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * The menu bar at the top of every screen. Its own composable, so the keys' underlines (Home on
-     * Home, Quick controls while open) recompose the bar alone, not the whole launcher.
+     * The menu bar at the top of every screen. Its own composable, so Quick controls' underline
+     * (while its sheet is open) recomposes the bar alone, not the whole launcher.
      */
     @Composable
     private fun LauncherBar() {
         val focus = LocalFocusManager.current
-        // One underline at a time: Quick controls' while it is open, else Home's on Home.
-        MenuBar(quickOpen = state.quick, homeOpen = state.screen == Screen.HOME && !state.quick) { key ->
+        MenuBar(quickOpen = state.quick) { key ->
             when (key) {
                 BarKey.QUICK -> state.quick = !state.quick
 

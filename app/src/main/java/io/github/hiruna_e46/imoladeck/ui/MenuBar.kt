@@ -63,12 +63,12 @@ private val BAR_HAIRLINE = 1.dp
  * 1024 x 600), so nothing moves when an app opens, and like that bar its sizes scale with its
  * height (s = height / 48) and ignore Settings › Text size. Its inks follow night. A key fills with
  * bar-pressed at once on touch-down, sliding off lets go, and the key acts on release, as in BarView.
- * Home is underlined in the accent while Home is the screen ([homeOpen]), and Quick controls while
- * its sheet is open ([quickOpen]). The keys are 112 x 48: under the 76 dp touch size, a recorded
- * exception for the bar (design system, OverlayBar).
+ * Quick controls is underlined in the accent while its sheet is open ([quickOpen]). Home is never
+ * underlined, also on Home. The keys are 112 x 48: under the 76 dp touch size, a recorded exception
+ * for the bar (design system, OverlayBar).
  */
 @Composable
-fun MenuBar(quickOpen: Boolean, homeOpen: Boolean, onKey: (BarKey) -> Unit) {
+fun MenuBar(quickOpen: Boolean, onKey: (BarKey) -> Unit) {
     val p = LocalPrefs.current
     val ctx = LocalContext.current
     val density = LocalDensity.current
@@ -88,9 +88,9 @@ fun MenuBar(quickOpen: Boolean, homeOpen: Boolean, onKey: (BarKey) -> Unit) {
         if (p.driverRight) {
             BarInfo(s, right = true)
             Spacer(Modifier.weight(1f))
-            BarKeys(s, quickOpen, homeOpen, onKey)
+            BarKeys(s, quickOpen, onKey)
         } else {
-            BarKeys(s, quickOpen, homeOpen, onKey)
+            BarKeys(s, quickOpen, onKey)
             Spacer(Modifier.weight(1f))
             BarInfo(s, right = false)
         }
@@ -159,7 +159,7 @@ private fun barText(t: TypeToken, s: Float, color: Color, weight: FontWeight, ta
 
 /** Quick controls, Back and Home, each 112 wide and the bar's full height. */
 @Composable
-private fun BarKeys(s: Float, quickOpen: Boolean, homeOpen: Boolean, onKey: (BarKey) -> Unit) {
+private fun BarKeys(s: Float, quickOpen: Boolean, onKey: (BarKey) -> Unit) {
     val p = LocalPrefs.current
     val accent = p.accent
     val act by rememberUpdatedState(onKey)
@@ -167,11 +167,7 @@ private fun BarKeys(s: Float, quickOpen: Boolean, homeOpen: Boolean, onKey: (Bar
     var pressed by remember { mutableStateOf<BarKey?>(null) }
     Row(Modifier.fillMaxHeight()) {
         for (key in barKeys(p.driverRight)) {
-            val open = when (key) {
-                BarKey.QUICK -> quickOpen
-                BarKey.HOME -> homeOpen
-                BarKey.BACK -> false
-            }
+            val open = key == BarKey.QUICK && quickOpen
             Box(
                 Modifier
                     .width(Dims.overlayBarKeyW)
