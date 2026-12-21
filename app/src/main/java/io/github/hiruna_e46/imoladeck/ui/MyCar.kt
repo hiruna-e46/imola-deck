@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -48,10 +47,12 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextRange
@@ -61,6 +62,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import io.github.hiruna_e46.imoladeck.CarPhoto
 import io.github.hiruna_e46.imoladeck.Night
@@ -71,6 +76,7 @@ import io.github.hiruna_e46.imoladeck.ui.theme.Dims
 import io.github.hiruna_e46.imoladeck.ui.theme.Durations
 import io.github.hiruna_e46.imoladeck.ui.theme.Palette
 import io.github.hiruna_e46.imoladeck.ui.theme.TypeScale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -227,8 +233,24 @@ private fun CarPhotoView(photo: ImageBitmap?, cutout: Boolean, zoom: Float, dx: 
     }
 }
 
-/** The live preview in the editor: the Home tile's own width, so it is the real tile. No token. */
-private val PREVIEW_W = 353.dp
+/**
+ * Lays the content out at [size] and, if there is less height than that, scales it down from the
+ * top-left corner to fit. The scale is in the layer, so nothing is measured twice or recomposed, and
+ * touches inside arrive in the unscaled tile's own coordinates.
+ */
+private fun Modifier.scaledToFit(size: DpSize): Modifier = layout { m, c ->
+    val w = size.width.roundToPx()
+    val h = size.height.roundToPx()
+    val placeable = m.measure(Constraints.fixed(w, h))
+    val k = if (c.hasBoundedHeight && c.maxHeight < h) c.maxHeight / h.toFloat() else 1f
+    layout(c.constrainWidth((w * k).roundToInt()), c.constrainHeight((h * k).roundToInt())) {
+        placeable.placeWithLayer(0, 0) {
+            scaleX = k
+            scaleY = k
+            transformOrigin = TransformOrigin(0f, 0f)
+        }
+    }
+}
 
 /** The 1 dp outline of the photo frame and the text field. */
 private val HAIRLINE = 1.dp
@@ -314,26 +336,31 @@ fun ColumnScope.CarEditor() {
         Modifier.weight(1f).fillMaxWidth().imePadding().padding(top = Dims.space10),
         horizontalArrangement = Arrangement.spacedBy(Dims.space24),
     ) {
-        // Live preview: the real tile at its real size.
-        TabbedPanel("My car", Glyphs.CAR, primary = false, modifier = Modifier.width(PREVIEW_W).fillMaxHeight(), kind = TitleKind.TILE) {
-            MyCarBody(
-                editing = true,
-                zoom = zoom,
-                dx = dx,
-                dy = dy,
-                adjust = Modifier.pointerInput(Unit) {
-                    detectTransformGestures { _, pan, z, _ ->
-                        zoom = (zoom * z).coerceIn(0.5f, 3f)
-                        dx = (dx + pan.x / size.width).coerceIn(-0.6f, 0.6f)
-                        dy = (dy + pan.y / size.height).coerceIn(-0.6f, 0.6f)
-                    }
-                },
-            )
+        // Live preview: the real tile, laid out at Home's size and drawn smaller to fit, so the photo
+        // is cropped exactly as on Home.
+        val tile = homeTileSize()
+        Box {
+            TabbedPanel("My car", Glyphs.CAR, primary = false, modifier = Modifier.scaledToFit(tile), kind = TitleKind.TILE) {
+                MyCarBody(
+                    editing = true,
+                    zoom = zoom,
+                    dx = dx,
+                    dy = dy,
+                    adjust = Modifier.pointerInput(Unit) {
+                        detectTransformGestures { _, pan, z, _ ->
+                            zoom = (zoom * z).coerceIn(0.5f, 3f)
+                            dx = (dx + pan.x / size.width).coerceIn(-0.6f, 0.6f)
+                            dy = (dy + pan.y / size.height).coerceIn(-0.6f, 0.6f)
+                        }
+                    },
+                )
+            }
+            // Outside the scaled tile, so it stays at full text size.
             if (busy) {
                 BasicText(
                     "Preparing photo…",
                     style = text(TypeScale.body, Palette.inkSec),
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = Dims.space16),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Dims.space16),
                 )
             }
         }

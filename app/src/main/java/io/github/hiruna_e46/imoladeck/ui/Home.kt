@@ -39,13 +39,16 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.hiruna_e46.imoladeck.AppEntry
 import io.github.hiruna_e46.imoladeck.AppRepo
 import io.github.hiruna_e46.imoladeck.Prefs
 import io.github.hiruna_e46.imoladeck.UnitData
+import io.github.hiruna_e46.imoladeck.bar.BarService
 import io.github.hiruna_e46.imoladeck.launchApp
 import io.github.hiruna_e46.imoladeck.ui.theme.Dims
 import io.github.hiruna_e46.imoladeck.ui.theme.Durations
@@ -217,6 +220,27 @@ fun roleLabel(chosen: String, apps: List<AppEntry>, key: String): String? {
 /** Home's narrow column (Radio or Music above All apps). Layout geometry, no token. */
 private val HOME_COLUMN_W = 214.dp
 
+/** The 1024 x 600 canvas every screen is laid out on (see DesignScale). Layout geometry, no token. */
+private val DESIGN_W = 1024.dp
+private val DESIGN_H = 600.dp
+
+/**
+ * The size of Home's two wide tiles, CarPlay and My car: the screen under the menu bar less Home's
+ * margins, then the width less the narrow column and the two gaps, shared by the two. The My car
+ * editor lays its preview out at this size, so the photo is cropped there as it is on Home.
+ */
+@Composable
+internal fun homeTileSize(): DpSize {
+    val ctx = LocalContext.current
+    val density = LocalDensity.current
+    // The menu bar's height, worked out as MenuBar does.
+    val bar = remember(density) { with(density) { BarService.barHeightPx(ctx).toDp() } }
+    return DpSize(
+        width = (DESIGN_W - Dims.sizeMargin * 2 - HOME_COLUMN_W - Dims.space24 * 2) / 2,
+        height = DESIGN_H - bar - Dims.sizeMargin * 2,
+    )
+}
+
 /** Android's Bluetooth app, whose session carries the phone's music. It has no screen to open. */
 const val BLUETOOTH_PKG = "com.android.bluetooth"
 
@@ -231,6 +255,7 @@ fun ColumnScope.HomeScreen() {
     val st = LocalLauncher.current
     val p = LocalPrefs.current
     val ctx = LocalContext.current
+    // The gap between the tiles; homeTileSize counts it too.
     val gap = Dims.space24
     val music = UnitData.music.takeIf { p.musicCard }
     val column: @Composable () -> Unit = {
