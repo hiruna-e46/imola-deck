@@ -35,6 +35,13 @@ class PrefsTest {
     }
 
     @Test
+    fun aVersion3StoreLosesTheClockOffSwitchOnly() {
+        val keys = setOf("clock_bar", "clock24h", "bar_wanted", "accent")
+        assertEquals(setOf("clock_bar"), PrefsCleanup.keysToRemove(3, keys))
+        assertEquals(emptySet<String>(), PrefsCleanup.keysToMove(3, keys))
+    }
+
+    @Test
     fun theLaunchHistoryKeyStartsWithAppLaunch() {
         assertTrue(Prefs.KEY_APP_LAUNCHES.startsWith("app_launch"))
     }

@@ -298,27 +298,9 @@ private fun HomeSection() {
             Switch(p.musicCard, "Music card") { p.musicCard = it }
         }
     }
-    SettingRow("Clock", "Time and date on Home") {
-        val sel = when {
-            !p.clockInBar -> 0
-            p.clock24 -> 2
-            else -> 1
-        }
-        Segmented(listOf("Off", "12-hour", "24-hour"), sel) {
-            when (it) {
-                0 -> p.clockInBar = false
-
-                1 -> {
-                    p.clockInBar = true
-                    p.clock24 = false
-                }
-
-                else -> {
-                    p.clockInBar = true
-                    p.clock24 = true
-                }
-            }
-        }
+    // The clock is always in the menu bar, on every screen and over other apps: only its kind is chosen.
+    SettingRow("Clock", "In the menu bar") {
+        Segmented(listOf("12-hour", "24-hour"), if (p.clock24) 1 else 0) { p.clock24 = it == 1 }
     }
     SettingRow("Background glow", "A dim red dash light along the bottom", last = true) {
         Switch(p.lighting, "Background glow") { p.lighting = it }

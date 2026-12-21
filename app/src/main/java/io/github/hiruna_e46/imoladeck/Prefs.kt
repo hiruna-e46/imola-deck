@@ -52,7 +52,7 @@ class Prefs(context: Context) {
     /** Open CarPlay at the start of each drive. Off unless the driver asks for it: the unit starts on Home. */
     var autostartCarplay by boolPref("autostart", false)
 
-    /** 24-hour clock unless changed in Settings › Home screen › Clock. */
+    /** 24-hour clock unless changed in Settings › Home screen › Clock. The menu bar shows it, in Imola Deck and over other apps. */
     var clock24 by boolPref("clock24h", true)
 
     /**
@@ -94,7 +94,6 @@ class Prefs(context: Context) {
 
     /** The unit's normal (headlights off) screen brightness; it dims below this when the lights come on. */
     var dayBrightness by intPref("day_brightness", 255)
-    var clockInBar by boolPref("clock_bar", true)
     var carplayPkg by stringPref("carplay_pkg", "")
     var radioPkg by stringPref("radio_pkg", "")
     var vehiclePkg by stringPref("vehicle_pkg", "")
@@ -240,15 +239,17 @@ internal val DEFAULT_ACCENT_ARGB: Int = 0xFFE8261C.toInt()
  */
 internal object PrefsCleanup {
     const val VERSION_KEY = "prefs_version"
-    const val VERSION = 3
+    const val VERSION = 4
 
     /**
      * The keys each version took out. 2 (Dec 2026): the hidden title sheen switch (`gloss`) and the
      * All apps edits, which "your 5 most used" replaced (the Navigation app, pins, hidden apps and
-     * the driver's own names). Old edits are ignored, not carried over.
+     * the driver's own names). Old edits are ignored, not carried over. 4 (21 Dec 2026): the Clock
+     * row's Off (`clock_bar`): the menu bar is on every screen now, and always shows the clock.
      */
     private val REMOVED = mapOf(
         2 to listOf("gloss", "nav_pkg", "app_pins", "app_hidden", "app_names"),
+        4 to listOf("clock_bar"),
     )
 
     /** The keys each version moved to the usage file ([Prefs.USAGE_FILE]). 3 (Dec 2026): the launch history. */
