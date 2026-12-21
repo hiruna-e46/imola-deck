@@ -209,12 +209,16 @@ fun FlatKey(
             },
         ) {
             if (!trailing) lead()
+            // Only a Value key has a width cap, so only its label gives way to the glyphs and ends in
+            // "…". The others take their full width: a weighted label in a row that scrolls sideways
+            // would be measured at its smallest and squashed to a letter or two.
+            val value = fit == FlatKeyFit.Value
             BasicText(
                 label,
                 style = flatKeyStyle(labelInk),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                overflow = if (value) TextOverflow.Ellipsis else TextOverflow.Clip,
+                modifier = if (value) Modifier.weight(1f, fill = false) else Modifier,
             )
             if (trailing) lead()
             // The second glyph is never mono: it is the "goes somewhere" mark, in the quieter ink.
