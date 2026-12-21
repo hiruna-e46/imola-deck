@@ -79,7 +79,8 @@ the unit's sound page and Night mode. Settings opens from there. It has two tabs
 
 Every screen mirrors for left-hand and right-hand drive. Text is never smaller than 24 (on a
 1024×600 screen), and the main text on each screen is 32; Settings › Display › Text size › Large
-makes it bigger.
+makes it bigger. The menu bar in other apps is the exception: its text scales with the height of
+the unit's status bar, which it covers.
 
 Menu bar in other apps (Settings › System, off by default) draws a slim bar with the clock and
 Quick controls, Back and Home keys over other apps, for units with no Back button. It is

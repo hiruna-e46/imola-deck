@@ -36,8 +36,8 @@ import kotlinx.coroutines.delay
 
 // The message band: the one place Imola Deck shows a short message (Settings, the launcher and My
 // car alike, in place of the old pill and Android's own Toast). A full-width flat band on the
-// bottom edge of the screen, 64 tall: an icon (INFO, or LOCK for a message about access), then one
-// line of text. It stays [Durations.durationMessage] (5 s); a touch on it closes it sooner.
+// bottom edge of the screen, 64 tall: an icon (INFO for every message today), then one line of
+// text. It stays [Durations.durationMessage] (5 s); a touch on it closes it sooner.
 //
 // Wiring: one [MessageBandState] for the whole launcher, one [MessageBandHost] in the root Box of
 // the activity (outside the padded screen layers, so the band touches both edges), and
@@ -56,7 +56,7 @@ class MessageBandState {
     var text by mutableStateOf<String?>(null)
         private set
 
-    /** The icon before the text: Glyphs.INFO, or Glyphs.LOCK for a message about access. */
+    /** The icon before the text: Glyphs.INFO unless a caller of [say] passes another glyph. */
     var glyph by mutableStateOf(Glyphs.INFO)
         private set
 
