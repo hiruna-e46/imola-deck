@@ -1,14 +1,11 @@
 package io.github.hiruna_e46.imoladeck.diag
 
 import android.annotation.SuppressLint
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
 import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -486,15 +483,30 @@ object UnitCheck {
 
     fun fileName(): String = "imoladeck-unitcheck-" + SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date()) + ".txt"
 
+    /** True while a report is being written, so a second tap cannot write a second file. */
+    var saving by mutableStateOf(false)
+        private set
+
+    /** How the last save ended, until the screen has shown it in the message band. */
+    var saveNote by mutableStateOf<SaveNote?>(null)
+
+    /** True when there is a report to save and nothing is reading or writing it. */
+    val canSave: Boolean get() = !running && !saving && groups.isNotEmpty()
+
     private fun save(write: (String) -> String) {
-        if (running || groups.isEmpty()) return
+        if (!canSave) return
+        saving = true
         status = "Saving…"
         scope.launch {
-            status = try {
-                withContext(Dispatchers.IO) { write(text()) }
+            val note = try {
+                SaveNote(true, withContext(Dispatchers.IO) { write(text()) })
             } catch (e: Exception) {
-                "Couldn't save: ${e.message}"
+                SaveNote(false, "Couldn't save: ${e.message}")
+            } finally {
+                saving = false
             }
+            status = note.text
+            saveNote = note
         }
     }
 
@@ -503,29 +515,27 @@ object UnitCheck {
         val resolver = context.applicationContext.contentResolver
         save { text ->
             (resolver.openOutputStream(uri) ?: error("can't open that file")).use { it.write(text.toByteArray()) }
-            "Saved"
+            "Saved as ${pickedName(resolver, uri)}"
         }
     }
 
-    /** Writes next to the Discover logs on the unit's own storage. */
-    fun saveOnUnit(context: Context) {
+    /** The file picker was closed without a file. */
+    fun notSaved() {
+        if (saving) return
+        status = "Not saved"
+        saveNote = SaveNote(false, "Not saved")
+    }
+
+    /**
+     * Writes next to the Discover logs on the unit's own storage. [noPicker] is true when this stands
+     * in for Save to USB on a unit that has no file picker, and the result says so.
+     */
+    fun saveOnUnit(context: Context, noPicker: Boolean = false) {
         val app = context.applicationContext
         val name = fileName()
         save { text ->
-            if (Build.VERSION.SDK_INT >= 29) {
-                val v = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, name)
-                    put(MediaStore.Downloads.MIME_TYPE, "text/plain")
-                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/ImolaDeck")
-                }
-                val uri = app.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: error("no uri")
-                (app.contentResolver.openOutputStream(uri) ?: error("can't open the file")).use { it.write(text.toByteArray()) }
-                "Saved to Download/ImolaDeck/$name"
-            } else {
-                val dir = File(app.getExternalFilesDir(null) ?: error("no storage"), "ImolaDeck").apply { mkdirs() }
-                File(dir, name).writeText(text)
-                "Saved to Android/data/${app.packageName}/files/ImolaDeck/$name"
-            }
+            writeOnUnit(app, name, text)
+            onUnitResult(app, name, noPicker)
         }
     }
 

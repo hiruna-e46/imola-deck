@@ -40,19 +40,21 @@ object TextScale {
 /** Text size › Large: every style 15% bigger. */
 const val LARGE_TEXT = 1.15f
 
-/** Text size › Small: display and title-l at 88% (see [text]). Nothing else shrinks. */
-const val SMALL_TEXT = 0.88f
+/**
+ * Text size › Small: every style at 85%, Android's own Small font size (AOSP Settings offers 0.85,
+ * 1, 1.15 and 1.3). Small is the driver's own choice, so it may go under the 32 / 24 floor that
+ * Medium and Large keep.
+ */
+const val SMALL_TEXT = 0.85f
 
 /**
- * A type style at the chosen Text size. Medium is the table in tokens.json; Large is x1.15 for every
- * style; Small shrinks only display and title-l (x0.88), so nothing is drawn under the 32 / 24
- * floor. The line height grows with the size by the same number of points: scaled size plus the
- * token's (line - size), which gives the design system's numbers at every Text size.
- * [tabular] sets figures of one width (the clock, progress times, the diagnostics tables).
+ * A type style at the chosen Text size. Medium is the table in tokens.json; Small is x0.85 and
+ * Large x1.15, for every style. The line height grows with the size by the same number of points:
+ * scaled size plus the token's (line - size), which gives the design system's numbers at every
+ * Text size. [tabular] sets figures of one width (the clock, progress times, the diagnostics tables).
  */
 fun text(t: TypeToken, color: Color = Palette.inkText, weight: FontWeight = t.weight, tabular: Boolean = false): TextStyle {
-    val f = TextScale.factor
-    val size = if (f < 1f && !t.shrinksAtSmall) t.size else (t.size * f).roundToInt()
+    val size = (t.size * TextScale.factor).roundToInt()
     return TextStyle(
         fontFamily = Barlow,
         fontSize = size.sp,

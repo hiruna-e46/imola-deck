@@ -329,11 +329,10 @@ fun ColumnScope.CarEditor() {
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia(), onPicked)
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), onPicked)
 
-    TopStrip("My car")
     // The page doesn't move for the on-screen keyboard (adjustNothing), so make room for it here;
     // the focused field then scrolls into view above the keyboard.
     Row(
-        Modifier.weight(1f).fillMaxWidth().imePadding().padding(top = Dims.space10),
+        Modifier.weight(1f).fillMaxWidth().imePadding().padding(top = Dims.sizeMargin),
         horizontalArrangement = Arrangement.spacedBy(Dims.space24),
     ) {
         // Live preview: the real tile, laid out at Home's size and drawn smaller to fit, so the photo

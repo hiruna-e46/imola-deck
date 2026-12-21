@@ -88,9 +88,6 @@ object Dims {
     /** CONTROL_H: drawn control height (SettingsScreen.kt:719) */
     val sizeControl = 48.dp
 
-    /** Top strip height, under the menu bar on every screen but Home and the first run (TopStrip, Parts.kt) */
-    val sizeStrip = 84.dp
-
     /** All apps list / edit row height (AppsLayouts.kt:601, AppsScreen.kt:230) */
     val sizeRowList = 96.dp
 
@@ -124,7 +121,7 @@ object Dims {
     /** App face in the role chooser (Home.kt:477) */
     val sizeAppfaceS = 52.dp
 
-    /** Home tile title tab height (TitleKind.TILE and SMALL_TILE, Parts.kt); fits the 32/38 title. 60 at every text size: Small does not shrink the title or the bar. */
+    /** Home tile title tab height (TitleKind.TILE and SMALL_TILE, Parts.kt); fits the 32/38 title. 60 at every text size: Text size changes the title only, never the bar. */
     val sizeTabTile = 60.dp
 
     /** Sheet title tab height (TitleKind.SHEET, Parts.kt); fits the 32/38 sheet title. */
@@ -136,10 +133,10 @@ object Dims {
     /** Mini card tab height (TitleKind.MINI, Parts.kt); fits the 32/38 tab title. */
     val sizeTabMini = 48.dp
 
-    /** Drawn height of the segmented control in the Settings strip and Quick controls (SettingsScreen.kt:145, Quick.kt:111). */
+    /** Drawn height of the segmented control in the Settings key row (PageKeys) and Quick controls (SettingsScreen.kt:145, Quick.kt:111). */
     val sizeControlStrip = 56.dp
 
-    /** Menu bar height (over other apps and at the top of every launcher screen) when the unit's status bar height is unknown; otherwise it matches the status bar if 32-80 px (BarService.barHeightPx). Its sizes scale by height / 48. */
+    /** Menu bar height (over other apps and at the top of every launcher screen) when the unit's status bar height is unknown; otherwise it matches the status bar if 32-80 px (BarService.barHeightPx). Its keys scale by height / 48; the clock, the date, the page name and the marks keep their sizes. */
     val sizeBar = 48.dp
 
     /** Confirm sheet width (SettingsScreen.kt:977). */

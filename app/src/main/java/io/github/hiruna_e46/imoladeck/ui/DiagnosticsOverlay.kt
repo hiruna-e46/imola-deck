@@ -1,6 +1,7 @@
 package io.github.hiruna_e46.imoladeck.ui
 
 import android.app.Activity
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -30,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hiruna_e46.imoladeck.CrashLog
@@ -61,7 +64,7 @@ private val FIGURE_W: List<Dp> = listOf(104.dp, 72.dp, 88.dp, 88.dp, 88.dp, 88.d
 
 /**
  * Developer tools (Settings › System › Diagnostics): frame timing, the last crash and device facts,
- * sized to be read from a screenshot. The text keeps the 24 floor like every other screen and nothing
+ * sized to be read from a screenshot. The text is 24 at Text size › Medium, like every other screen, and nothing
  * scrolls sideways: each screen's figures wrap onto more lines when the column is narrow, the keys
  * wrap onto a second line, and the columns scroll down.
  */
@@ -74,6 +77,10 @@ fun DiagnosticsOverlay(onDismiss: () -> Unit) {
     var bench by remember { mutableStateOf<List<FrameStats>>(emptyList()) }
     var facts by remember { mutableStateOf<List<DeviceFacts.Group>>(emptyList()) }
     var header by remember { mutableStateOf("") }
+    var confirmReset by remember { mutableStateOf(false) }
+    // Back closes the question first, while Settings is in front (Diagnostics stays built under Home).
+    val st = LocalLauncher.current
+    BackHandler(enabled = confirmReset && st.screen == Screen.SETTINGS) { confirmReset = false }
     val runs = Bench.runs
     // A PackageManager call: once, as the screen opens.
     val version = remember(activity) { activity?.let { versionName(it) } ?: "?" }
@@ -106,9 +113,32 @@ fun DiagnosticsOverlay(onDismiss: () -> Unit) {
             onTitleClick = onDismiss,
         ) {
             Column(Modifier.fillMaxSize().padding(horizontal = Dims.space14, vertical = Dims.space8)) {
+                // The keys wrap onto another line when they don't fit; Close stays at the end of the first.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Dims.space24)) {
+                        // The one main action.
+                        PrimaryButton(
+                            if (Bench.running) "Running…" else "Run test",
+                            size = ButtonSize.Row,
+                            glyph = if (Bench.running) Glyphs.WAITING else Glyphs.NEXT,
+                            enabled = !Bench.running,
+                        ) { Diag.runBench() }
+                        SecondaryButton("Refresh", size = ButtonSize.Row, glyph = Glyphs.REFRESH) { refresh++ }
+                        SecondaryButton("Reset live", size = ButtonSize.Row, glyph = Glyphs.UNDO, enabled = !Bench.running) {
+                            confirmReset = true
+                        }
+                        // These open other tools in Imola Deck.
+                        SecondaryButton("Discover", size = ButtonSize.Row, glyph = Glyphs.CHEVRON, trailing = true) { Discover.open = true }
+                        SecondaryButton("Unit check", size = ButtonSize.Row, glyph = Glyphs.CHEVRON, trailing = true) {
+                            UnitCheck.open = true
+                        }
+                    }
+                    FlatKey(Glyphs.CLOSE, "Close", Modifier.padding(start = Dims.space24), fit = FlatKeyFit.Diag, onClick = onDismiss)
+                }
                 val stamp = SimpleDateFormat("d MMM HH:mm:ss", Locale.ENGLISH).format(Date())
                 // Wraps rather than cuts: every figure in it is wanted in the screenshot.
-                BasicText("Imola Deck $version · $stamp · $header", style = small)
+                BasicText("Imola Deck $version · $stamp · $header", style = statusStyle())
+                BasicText("The test takes about 30 s and switches screens by itself. A tap anywhere stops it.", style = small)
                 Spacer(Modifier.height(Dims.space6))
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dims.space18)) {
                     // Left: frame timing, a block for each screen whose figures wrap to the column.
@@ -129,7 +159,7 @@ fun DiagnosticsOverlay(onDismiss: () -> Unit) {
                         if (crash != null) {
                             SectionHeading("Last crash")
                             BasicText(crash.lines().take(14).joinToString("\n"), style = small)
-                            FlatKey(Glyphs.BIN, "Clear crash", fit = FlatKeyFit.Diag) {
+                            SecondaryButton("Clear crash", size = ButtonSize.Row, glyph = Glyphs.BIN) {
                                 CrashLog.clear()
                                 refresh++
                             }
@@ -147,30 +177,48 @@ fun DiagnosticsOverlay(onDismiss: () -> Unit) {
                         }
                     }
                 }
-                BasicText("Test takes ~30 s. Don't touch the screen.", style = small, modifier = Modifier.padding(top = Dims.space6))
-                // The keys wrap onto another line when they don't fit; Close stays at the end of the first.
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Dims.space12)) {
-                        FlatKey(
-                            if (Bench.running) Glyphs.WAITING else Glyphs.NEXT,
-                            if (Bench.running) "Running…" else "Run test",
-                            fit = FlatKeyFit.Diag,
-                            enabled = !Bench.running,
-                        ) { Diag.runBench() }
-                        FlatKey(Glyphs.REFRESH, "Refresh", fit = FlatKeyFit.Diag) { refresh++ }
-                        FlatKey(Glyphs.UNDO, "Reset live", fit = FlatKeyFit.Diag) {
-                            Diag.recorder?.reset()
-                            refresh++
-                        }
-                        FlatKey(Glyphs.CHEVRON, "Discover", fit = FlatKeyFit.Diag, trailing = true) { Discover.open = true }
-                        FlatKey(Glyphs.CHEVRON, "Unit check", fit = FlatKeyFit.Diag, trailing = true) { UnitCheck.open = true }
-                    }
-                    FlatKey(Glyphs.CLOSE, "Close", Modifier.padding(start = Dims.space12), fit = FlatKeyFit.Diag, onClick = onDismiss)
+            }
+        }
+        if (confirmReset) {
+            ConfirmSheet(
+                "Reset the live figures?",
+                "The frame timing since launch starts again from nothing, and the last test result goes with it.",
+                "Reset",
+                onDismiss = { confirmReset = false },
+                glyph = Glyphs.UNDO,
+            ) {
+                confirmReset = false
+                // A test counted from the old figures has nothing left to count: it goes too.
+                if (!Bench.running) {
+                    Diag.recorder?.reset()
+                    Bench.forget()
                 }
+                refresh++
             }
         }
     }
 }
+
+/**
+ * Over every screen while the frame test runs: a tap anywhere stops it. Only a small label is
+ * drawn, not a dimmed layer, so the test still measures the screens themselves.
+ */
+@Composable
+fun BenchScrim() {
+    Box(Modifier.fillMaxSize().tap("Stop the test") { Bench.stop() }, contentAlignment = Alignment.TopCenter) {
+        BasicText(
+            "Testing… tap to stop",
+            style = text(TypeScale.body, Palette.inkStrong, FontWeight.Medium),
+            modifier = Modifier
+                .padding(top = Dims.space14)
+                .background(Palette.surfaceToast, RoundedCornerShape(Dims.radius4))
+                .padding(horizontal = Dims.space24, vertical = Dims.space12),
+        )
+    }
+}
+
+/** The line under the keys: what the recorder holds, as in Discover and Unit check. */
+private fun statusStyle() = text(TypeScale.body, Palette.inkSec, FontWeight.Medium)
 
 /** The tables' labels and notes: body 24 in ink-muted, figures of one width. */
 private fun diagSmallStyle() = text(TypeScale.body, Palette.inkMuted, tabular = true)

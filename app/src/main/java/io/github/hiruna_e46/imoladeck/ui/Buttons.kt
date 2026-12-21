@@ -58,7 +58,8 @@ enum class ButtonSize(val height: Dp) {
  * The one filled accent button on a screen: the action that moves the driver on (Done, Reset,
  * Allow, Next). Drawn [size] tall at radius 4 inside a 76 dp touch area; the press dims it to 0.78.
  * [glyph], when given, is drawn in the label's colour, before the label or, with [trailing], after it
- * (OPEN for a button that leaves Imola Deck).
+ * (OPEN for a button that leaves Imola Deck). With [enabled] false it is drawn as an outline with a
+ * muted label and takes no touches.
  */
 @Composable
 fun PrimaryButton(
@@ -68,30 +69,31 @@ fun PrimaryButton(
     glyph: String? = null,
     trailing: Boolean = false,
     a11y: String = label,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val accent = LocalPrefs.current.accent
     val night = Night.on
     val shape = RoundedCornerShape(Dims.radius4)
-    val ink = AccentPalette.inkOnAccent(accent, night)
+    val ink = if (enabled) AccentPalette.inkOnAccent(accent, night) else Palette.inkMuted
     val fill = remember(accent, night) {
         Brush.verticalGradient(listOf(AccentPalette.accentButtonTop(accent, night), AccentPalette.accentButtonBottom(accent, night)))
     }
     val style = text(if (size == ButtonSize.Page) TypeScale.bodyL else TypeScale.body, ink, FontWeight.SemiBold)
-    Box(modifier.heightIn(min = Dims.sizeTouch).tap(a11y, onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(modifier.heightIn(min = Dims.sizeTouch).keyTouch(enabled, a11y, onClick), contentAlignment = Alignment.Center) {
         Row(
             Modifier
                 .height(size.height)
                 .widthIn(min = Dims.sizeButtonMinW)
-                .background(fill, shape)
-                .border(BORDER, AccentPalette.primaryButtonBorder(accent, night), shape)
+                .then(if (enabled) Modifier.background(fill, shape) else Modifier)
+                .border(BORDER, if (enabled) AccentPalette.primaryButtonBorder(accent, night) else Palette.buttonFlatBorder, shape)
                 .padding(horizontal = Dims.space24),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Dims.space10, Alignment.CenterHorizontally),
         ) {
-            if (glyph != null && !trailing) Glyph(glyph, PRIMARY_GLYPH, ink, stroke = KEY_STROKE)
+            if (glyph != null && !trailing) Glyph(glyph, PRIMARY_GLYPH, ink, stroke = KEY_STROKE, fill = glyph in Glyphs.FILLED)
             BasicText(label, style = style, maxLines = 1)
-            if (glyph != null && trailing) Glyph(glyph, PRIMARY_GLYPH, ink, stroke = KEY_STROKE)
+            if (glyph != null && trailing) Glyph(glyph, PRIMARY_GLYPH, ink, stroke = KEY_STROKE, fill = glyph in Glyphs.FILLED)
         }
     }
 }
@@ -104,7 +106,8 @@ private val SecondaryFace = Brush.verticalGradient(listOf(Palette.buttonFlatTop,
  * white edge and an ink-text Medium label, for an action that matters on the screen but is not the
  * one that moves the driver on (the My car editor's Choose photo, beside Done). Drawn [size] tall at
  * radius 4, at least 140 wide, inside a 76 dp touch area; the press dims it to 0.78. [glyph], when
- * given, is drawn in ink-soft, before the label or, with [trailing], after it.
+ * given, is drawn in ink-soft, before the label or, with [trailing], after it. With [enabled] false
+ * the face goes, the edge stays, the label and glyph turn ink-muted and it takes no touches.
  */
 @Composable
 fun SecondaryButton(
@@ -114,17 +117,22 @@ fun SecondaryButton(
     glyph: String? = null,
     trailing: Boolean = false,
     a11y: String = label,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(Dims.radius4)
-    val glyphInk = Palette.inkSoft
-    val style = text(if (size == ButtonSize.Page) TypeScale.bodyL else TypeScale.body, Palette.inkText, FontWeight.Medium)
-    Box(modifier.heightIn(min = Dims.sizeTouch).tap(a11y, onClick = onClick), contentAlignment = Alignment.Center) {
+    val glyphInk = if (enabled) Palette.inkSoft else Palette.inkMuted
+    val style = text(
+        if (size == ButtonSize.Page) TypeScale.bodyL else TypeScale.body,
+        if (enabled) Palette.inkText else Palette.inkMuted,
+        FontWeight.Medium,
+    )
+    Box(modifier.heightIn(min = Dims.sizeTouch).keyTouch(enabled, a11y, onClick), contentAlignment = Alignment.Center) {
         Row(
             Modifier
                 .height(size.height)
                 .widthIn(min = Dims.sizeButtonMinW)
-                .background(SecondaryFace, shape)
+                .then(if (enabled) Modifier.background(SecondaryFace, shape) else Modifier)
                 .border(BORDER, Palette.buttonFlatBorder, shape)
                 .padding(horizontal = Dims.space24),
             verticalAlignment = Alignment.CenterVertically,
@@ -134,6 +142,17 @@ fun SecondaryButton(
             BasicText(label, style = style, maxLines = 1)
             if (glyph != null && trailing) Glyph(glyph, PRIMARY_GLYPH, glyphInk, stroke = KEY_STROKE, fill = glyph in Glyphs.FILLED)
         }
+    }
+}
+
+/** A key's touch: [onClick] at a tap, or, with [enabled] false, a button that says it is off and takes no touches. */
+private fun Modifier.keyTouch(enabled: Boolean, a11y: String, onClick: () -> Unit): Modifier = if (enabled) {
+    tap(a11y, onClick = onClick)
+} else {
+    semantics {
+        contentDescription = a11y
+        role = Role.Button
+        disabled()
     }
 }
 
@@ -148,10 +167,7 @@ enum class FlatKeySize(val height: Dp, val glyph: Dp) {
     /** On a page (the My car editor). */
     Page(Dims.sizeButtonLarge, 24.dp),
 
-    /** In the top strip (Open app). */
-    Strip(Dims.sizeStrip, 22.dp),
-
-    /** The first-run footer (Skip set-up, Back): the whole touch height, padding 20. */
+    /** The whole touch height, padding 20: the first-run footer (Skip set-up, Back), a page's key row (Open app). */
     Touch(Dims.sizeTouch, 22.dp),
 }
 

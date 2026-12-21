@@ -90,13 +90,13 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
     // Settings stays built after it is left: close its sheets when another screen takes over.
     LaunchedEffect(st.screen) { if (st.screen != Screen.SETTINGS) st.sheet = null }
     val unitTab = st.settingsUnitTab
-    BackHandler(enabled = Diag.open) { Diag.open = false }
+    // Only while Settings is in front: Diagnostics stays open under Home, and Back there is Home's.
+    BackHandler(enabled = Diag.open && st.screen == Screen.SETTINGS) { Diag.open = false }
 
-    TopStrip(
-        title = "Settings",
-        afterTitle = {
-            // Two tabs: Imola Deck's own settings, and the way to the unit's pages.
-            Spacer(Modifier.width(Dims.space28))
+    // The page's name is in the menu bar. Two tabs, in a row of their own: Imola Deck's own
+    // settings, and the way to the unit's pages.
+    PageKeys(
+        start = {
             Segmented(
                 listOf("Imola Deck", "Unit"),
                 if (unitTab) 1 else 0,
@@ -107,7 +107,7 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
             }
         },
     )
-    Box(Modifier.weight(1f).fillMaxWidth().padding(top = Dims.space10)) {
+    Box(Modifier.weight(1f).fillMaxWidth()) {
         if (unitTab) {
             UnitGrid()
         } else {
@@ -153,7 +153,7 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
         }
         // One layer for the sheets and Diagnostics; empty, it lets every touch through.
         Box(Modifier.matchParentSize()) {
-            // Sheets sit over the page below the top strip, like the rest of Settings.
+            // Sheets sit over the page below the tabs, like the rest of Settings.
             if (st.screen == Screen.SETTINGS) {
                 when (st.sheet) {
                     Sheet.DEFAULT_HOME -> Confirm(
@@ -197,7 +197,7 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
 
                     Sheet.BAR_SETUP -> BarSetup(onDone = { st.sheet = null })
 
-                    // Drawn under the menu bar by MainActivity, over the strip too: they are too tall for the space under it.
+                    // Drawn under the menu bar by MainActivity, over the tabs too: they are too tall for the space under them.
                     Sheet.THIS_UNIT, Sheet.UNIT_REPORT -> Unit
 
                     null -> Unit
@@ -250,7 +250,7 @@ private fun DisplaySection() {
             }
         }
     }
-    SettingRow("Title weight", "Tile titles", last = true) {
+    SettingRow("Title weight", "Page and tile titles", last = true) {
         val weights = listOf(400, 500, 600)
         Segmented(listOf("Regular", "Medium", "Bold"), weights.indexOf(p.titleWeight).takeIf { it >= 0 } ?: 1) {
             p.titleWeight = weights[it]
@@ -540,7 +540,7 @@ private fun SettingRow(title: String, sub: String?, last: Boolean = false, contr
     }
 }
 
-/** The Settings tabs "Imola Deck" / "Unit" fill the strip's 56 dp; every other group is drawn 48 dp tall. */
+/** The Settings tabs "Imola Deck" / "Unit" are drawn 56 dp tall; every other group is drawn 48 dp tall. */
 @Composable
 internal fun Segmented(
     options: List<String>,
@@ -711,7 +711,7 @@ private fun Confirm(title: String, body: String, action: String, onConfirm: () -
 private fun BarSetup(onDone: () -> Unit) {
     val p = LocalPrefs.current
     val ctx = LocalContext.current
-    // Under the menu bar and the strip there are 430 of height for the sheet, so it is set tight
+    // Under the menu bar and the tabs there is little height for the sheet, so it is set tight
     // (the spacing it used to have only at Large text): the four points just fit at Medium. If they
     // don't (Large text, a taller status bar), the points scroll and the buttons stay.
     Sheet("Menu bar in other apps", Glyphs.CARD, Dims.sizeSheetBarSetup, onClose = onDone) {

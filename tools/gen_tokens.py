@@ -54,8 +54,6 @@ ACCENT_DERIVED_EXTRA = {
 }
 ACCENT_OPTIONS = {"accent-dash", "accent-imola", "accent-cardinal"}
 
-# Text that shrinks at Small (x0.88). Everything else is never drawn under Medium (the text floor).
-SHRINKS_AT_SMALL = {"display", "title-l"}
 WEIGHTS = {400: "FontWeight.Normal", 500: "FontWeight.Medium", 600: "FontWeight.SemiBold"}
 
 
@@ -152,7 +150,7 @@ def dims(d) -> str:
 def type_scale(d) -> str:
     out = [HEADER, f"package {PKG}\n\n", "import androidx.compose.ui.text.font.FontWeight\n\n",
            "/** One text style. Theme.kt's text() applies the Text size setting and the font. */\n",
-           "data class TypeToken(val size: Int, val lineHeight: Int, val weight: FontWeight, val shrinksAtSmall: Boolean)\n\n",
+           "data class TypeToken(val size: Int, val lineHeight: Int, val weight: FontWeight)\n\n",
            "object TypeScale {\n"]
     entries = []
     for g in d["type"]["groups"]:
@@ -160,8 +158,7 @@ def type_scale(d) -> str:
             size = int(s["fontSize"].rstrip("px"))
             line = int(s["lineHeight"].rstrip("px"))
             w = WEIGHTS[int(s["fontWeight"])]
-            shrink = "true" if s["name"] in SHRINKS_AT_SMALL else "false"
-            entries.append(kdoc(s["usage"]) + f"    val {camel(s['name'])} = TypeToken({size}, {line}, {w}, shrinksAtSmall = {shrink})\n")
+            entries.append(kdoc(s["usage"]) + f"    val {camel(s['name'])} = TypeToken({size}, {line}, {w})\n")
     out.append(body(entries))
     out.append("}\n")
     return "".join(out)

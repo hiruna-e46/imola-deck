@@ -110,4 +110,55 @@ class RedactTest {
         assertTrue(Redact.isRiskyKey("ro.jancar.sn"))
         assertFalse(Redact.isRiskyKey("persist.jancar.right.drive"))
     }
+
+    @Test fun aPersonsDetailsInBroadcastExtrasAreHidden() {
+        val person = listOf(
+            "android.bluetooth.device.extra.NAME", "android.intent.extra.PHONE_NUMBER", "incoming_number", "callerId",
+            "contact_name", "CONTACT", "wifi_ssid", "deviceName", "extraInfo", "networkInfo", "wifiInfo", "bssid",
+        )
+        for (k in person) assertEquals(k, Redact.HIDDEN, Redact.extra(k, "Jane's Pixel"))
+    }
+
+    @Test fun otherBroadcastExtrasStayReadable() {
+        val plain = listOf(
+            "android.intent.extra.PACKAGE_NAME", "packageName", "className", "android.bluetooth.adapter.extra.STATE",
+            "android.media.EXTRA_VOLUME_STREAM_VALUE", "iface_name", "state", "station_name", "ps_name", "program_name",
+            "TRACK_NUMBER", "preset_number", "channel_number", "disc_number", "codec_name", "model_name", "serviceName",
+            "headphone_state", "callerPackage",
+        )
+        for (k in plain) assertEquals(k, "com.example.radio 12", Redact.extra(k, "com.example.radio 12"))
+    }
+
+    @Test fun phoneNumbersWithAPlusAreHidden() {
+        assertEquals("ringing [hidden] now", Redact.text("ringing +44 7700 900123 now"))
+        assertEquals("from [hidden]", Redact.text("from +447700900123"))
+    }
+
+    @Test fun numbersAfterAPhoneKeyAreHidden() {
+        assertEquals("state=RINGING incoming_number=[hidden]", Redact.text("state=RINGING incoming_number=07700900123"))
+        assertEquals("caller: [hidden]", Redact.text("caller: 07700 900 123"))
+        assertEquals("android.intent.action.CALL data=tel:[hidden]", Redact.text("android.intent.action.CALL data=tel:07700900123"))
+    }
+
+    @Test fun wifiNetworkNamesInNetworkTextAreHidden() {
+        assertEquals(
+            "[type: WIFI[], state: CONNECTED/CONNECTED, extra: [hidden], failover: false]",
+            Redact.text("[type: WIFI[], state: CONNECTED/CONNECTED, extra: \"Home Wifi\", failover: false]"),
+        )
+        assertEquals("SSID: [hidden], Supplicant state: COMPLETED", Redact.text("SSID: \"Home Wifi\", Supplicant state: COMPLETED"))
+    }
+
+    @Test fun versionsTimesAndBuildNumbersAreNotPhoneNumbers() {
+        val plain = listOf(
+            "built 202409070428",
+            "UJC201-V1.1.04R1-240907_0428",
+            "versionCode=10203099",
+            "at 2024-09-07 04:28:00 +0800",
+            "pos=1234567890 actions=3",
+            "com.example.app 1.2.3 (10203)",
+            "timestamp 1703123456789",
+            "TRACK_NUMBER=3",
+        )
+        for (line in plain) assertEquals(line, line, Redact.text(line))
+    }
 }

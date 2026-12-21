@@ -47,12 +47,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.hiruna_e46.imoladeck.bar.BarKey
 import io.github.hiruna_e46.imoladeck.bar.BarService
+import io.github.hiruna_e46.imoladeck.diag.Bench
 import io.github.hiruna_e46.imoladeck.diag.Diag
 import io.github.hiruna_e46.imoladeck.diag.Discover
 import io.github.hiruna_e46.imoladeck.diag.HealthLog
 import io.github.hiruna_e46.imoladeck.diag.UnitCheck
 import io.github.hiruna_e46.imoladeck.ui.AppsScreen
 import io.github.hiruna_e46.imoladeck.ui.Backdrop
+import io.github.hiruna_e46.imoladeck.ui.BenchScrim
 import io.github.hiruna_e46.imoladeck.ui.CarEditor
 import io.github.hiruna_e46.imoladeck.ui.DesignScale
 import io.github.hiruna_e46.imoladeck.ui.DiscoverOverlay
@@ -237,6 +239,8 @@ class MainActivity : ComponentActivity() {
                                     if (state.sheet == Sheet.UNIT_REPORT && state.screen == Screen.SETTINGS) UnitReportSheet()
                                     if (UnitCheck.open) UnitCheckOverlay(apps = state.apps, onDismiss = { UnitCheck.open = false })
                                     if (Discover.open) DiscoverOverlay(onDismiss = { Discover.open = false })
+                                    // While the frame test runs: a tap anywhere stops it.
+                                    if (Bench.running) BenchScrim()
                                     state.choosingRole?.let { RoleChooser(it) }
                                     // Quick controls over everything but the message band, whatever else is open.
                                     // Its Back handler is registered last, so Back closes it first.
@@ -332,6 +336,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        // The frame test measures this screen: it stops when the launcher leaves the front.
+        Bench.stop()
         visible = false
         BarService.onLauncher(false)
         alive(SystemClock.elapsedRealtime())
@@ -432,12 +438,15 @@ class MainActivity : ComponentActivity() {
 
     /**
      * The menu bar at the top of every screen. Its own composable, so Quick controls' underline
-     * (while its sheet is open) recomposes the bar alone, not the whole launcher.
+     * (while its sheet is open), the page's name and the recording dot recompose the bar alone,
+     * not the whole launcher.
      */
     @Composable
     private fun LauncherBar() {
         val focus = LocalFocusManager.current
-        MenuBar(quickOpen = state.quick) { key ->
+        MenuBar(quickOpen = state.quick, title = barTitle(), recording = Discover.recording) { key ->
+            // The display test stops at any touch, the bar's keys too.
+            if (Bench.running) Bench.stop()
             when (key) {
                 BarKey.QUICK -> state.quick = !state.quick
 
@@ -448,6 +457,30 @@ class MainActivity : ComponentActivity() {
                 BarKey.HOME -> barHome()
             }
         }
+    }
+
+    /** The name the menu bar shows in the date's place: what fills the screen under it; none on Home and in the first run. */
+    private fun barTitle(): String? = when {
+        // Discover is drawn over Unit check when opened from it.
+        Discover.open -> "Discover"
+
+        UnitCheck.open -> "Unit check"
+
+        state.screen == Screen.SETTINGS && Diag.open -> "Diagnostics"
+
+        state.screen == Screen.SETTINGS && state.sheet == Sheet.THIS_UNIT -> "This unit"
+
+        state.screen == Screen.SETTINGS && state.sheet == Sheet.UNIT_REPORT -> "Unit report"
+
+        else -> screenTitle(state.screen)
+    }
+
+    private fun screenTitle(screen: Screen): String? = when (screen) {
+        Screen.APPS -> "All apps"
+        Screen.SETTINGS -> "Settings"
+        Screen.CAR -> "My car"
+        Screen.NOW -> "Now playing"
+        Screen.HOME, Screen.SETUP -> null
     }
 
     /** The bar's Quick controls can ask for Settings. */
