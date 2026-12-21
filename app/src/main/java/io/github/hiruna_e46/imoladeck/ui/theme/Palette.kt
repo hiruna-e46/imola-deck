@@ -6,19 +6,19 @@ import io.github.hiruna_e46.imoladeck.Night
 
 /** Every colour of the design system that does not depend on the accent. See AccentPalette for those. */
 object Palette {
-    /** Accent option "Dash red", default. AccentInk.kt:14, Prefs.kt:22 */
+    /** Accent option "Dash red", the default. AccentPalette, Prefs.accent. */
     val accentDash = Color(0xFFE8261C)
 
-    /** Accent option "Imola red". AccentInk.kt:15 */
+    /** Accent option "Imola red". AccentPalette, Prefs.accent. */
     val accentImola = Color(0xFFD42A2A)
 
-    /** Accent option "Cardinal red". AccentInk.kt:16 */
+    /** Accent option "Cardinal red". AccentPalette, Prefs.accent. */
     val accentCardinal = Color(0xFFD01F45)
 
     /** Default text colour (ts default). Theme.kt:30 */
     val inkText: Color get() = if (Night.on) Color(0xFFB0B4BA) else Color(0xFFD3D6DB)
 
-    /** Selected/emphasised text, clock, values, labels on accent fills. Theme.kt:33, AccentInk.kt:35-36 */
+    /** Selected or emphasised text, the clock, values, and labels on accent fills (with ink-on-accent). Theme.kt, AccentPalette.kt. */
     val inkStrong: Color get() = if (Night.on) Color(0xFFBCC0C6) else Color(0xFFE6E8EB)
 
     /** Symbols on rings and media keys, selected first-run answers. Theme.kt:34 */
@@ -39,10 +39,10 @@ object Palette {
     /** Report note line; not night-switched. Theme.kt:44, UnitReport.kt:169 */
     val inkFaint = Color(0xFF8F949C)
 
-    /** InkDark: label on too-light accent fills (no red needs it). AccentInk.kt:32 */
+    /** Label on an accent fill too light for white (no offered red needs it). AccentFill.label, AccentPalette.kt. */
     val inkDark = Color(0xFF141518)
 
-    /** FaceInk: symbols on app faces; not night-switched. AccentInk.kt:39 */
+    /** Symbols on app faces; not night-switched. AppFace.kt. */
     val inkFace = Color(0xFFF6F7F9)
 
     /** Tick on the selected layout thumbnail badge. AppsLayouts.kt:210 */
@@ -84,19 +84,19 @@ object Palette {
     /** Ring lit stretch when not lit. Parts.kt:732 */
     val ringOff: Color get() = if (Night.on) Color(0x2EFFFFFF) else Color(0x52FFFFFF)
 
-    /** App face 1 dp rim in code today (the agreed face uses the muted appface-outline); also neutral tab edge by day, toggle-off border, thumbnail ring off. AppsScreen.kt:406, Parts.kt:468, SettingsScreen.kt:689, AppsLayouts.kt:134 */
+    /** Neutral 1 dp ring: the Switch track's border when off and the ring round a layout picture that is not chosen. App faces use the muted appface-outline instead. Controls.kt Switch, AppsLayouts.kt LayoutThumbs. */
     val appfaceRim = Color(0xFF6E737B)
 
-    /** Recessed app face: shade over the top 30% of the face, fading to clear. Hiruna, 20 Dec (lightened from black 65% to 35%, then 20% ("a bit more lighter"): "the very top part ... a bit too dark"); not in code yet. */
+    /** Recessed app face (and the All apps ring's well): shade over the top 30% of the face, fading to clear. AppFace.kt, Parts.kt. */
     val appfaceRecessShade = Color(0x33000000)
 
-    /** Recessed app face: 2 px line just inside the top edge (the top inner wall in shadow). Hiruna, 20 Dec (lightened from black 55% to 40%, then 30%); not in code yet. */
+    /** Recessed app face (and the All apps ring's well): 2 px line just inside the top edge, the top inner wall in shadow. AppFace.kt, Parts.kt. */
     val appfaceRecessEdge = Color(0x4D000000)
 
-    /** Recessed app face: 1 px line just inside the bottom edge (the bottom inner wall catching the light). Hiruna, 20 Dec; not in code yet. */
+    /** Recessed app face (and the All apps ring's well): 1 px line just inside the bottom edge, the bottom inner wall catching the light. AppFace.kt, Parts.kt. */
     val appfaceRecessLip = Color(0x29FFFFFF)
 
-    /** Recessed app face: 1 px outline all round, a muted grey (Hiruna, 20 Dec: "keep the container outlines", then "a bit more muted"). Replaces appface-rim (#6E737B) on faces. Not in code yet. */
+    /** Recessed app face: 1 px outline all round, a muted grey, so each face keeps its container edge. AppFace.kt. */
     val appfaceOutline = Color(0xFF4A4F57)
 
     /** Backdrop base stop 0. Parts.kt:351,354 */
@@ -240,7 +240,7 @@ object Palette {
     /** Value button border, segmented outline. SettingsScreen.kt:749,864 */
     val buttonFlatBorder = Color(0x1FFFFFFF)
 
-    /** Tertiary (text) button while pressed: a white 12% face in the button's shape, radius 4, so the target shows under the finger. Hiruna, 20 Dec; not in code yet. */
+    /** Tertiary (text) button while pressed: a white 12% face in the button's shape, radius 4, so the target shows under the finger. Buttons.kt FlatKey. */
     val buttonTextPressed = Color(0x1FFFFFFF)
 
     /** Neutral sheet button fill top. SettingsScreen.kt:958 */
@@ -306,19 +306,19 @@ object Palette {
     /** Unit report send-to box. UnitReport.kt:214 */
     val cardSendTo = Color(0x0BFFFFFF)
 
-    /** Switch knob when on: white (dimmed a little at night). Hiruna, 20 Dec. Proposed for code. */
+    /** Switch knob when on: white, dimmed a little at night. Controls.kt Switch. */
     val toggleKnobOn: Color get() = if (Night.on) Color(0xFFE6E8EB) else Color(0xFFFFFFFF)
 
-    /** Switch knob when off: flat light grey on the dark track. Hiruna, 20 Dec. Proposed for code. */
+    /** Switch knob when off: flat light grey on the dark track. Controls.kt Switch. */
     val toggleKnobOff = Color(0xFFC4C8CE)
 
-    /** StatusTag good: Working, On, Connected. Text on its 16% tint 5.5:1 or more. Hiruna, 20 Dec; not in code yet. */
+    /** StatusTag good: Working, On, Connected. Text on its 16% tint 5.5:1 or more. Controls.kt StatusTag. */
     val statusOk: Color get() = if (Night.on) Color(0xFF46A874) else Color(0xFF5CCB8F)
 
-    /** StatusTag waiting: Not seen yet, Turning on… Text on its 16% tint 5.6:1 or more. Hiruna, 20 Dec; not in code yet. */
+    /** StatusTag waiting: Not seen yet, Turning on…; also Discover's Recording and the My car photo error, since no state is ever red. Text on its 16% tint 5.6:1 or more. Controls.kt StatusTag. */
     val statusWait: Color get() = if (Night.on) Color(0xFFC7953A) else Color(0xFFE8B04A)
 
-    /** StatusTag not there: Not on this unit, Off, Not known. Text on its 16% tint 4.7:1 or more. Hiruna, 20 Dec; not in code yet. */
+    /** StatusTag not there: Not on this unit, Off, Not known. Text on its 16% tint 4.7:1 or more. Controls.kt StatusTag. */
     val statusNone: Color get() = if (Night.on) Color(0xFF8E939B) else Color(0xFFA3A7AF)
 
     /** Selected swatch outer ring. SettingsScreen.kt:828 */
@@ -399,13 +399,13 @@ object Palette {
     /** Overlay bar clock (= ink.strong day). BarView.kt:145 Night (= ink-strong night): agreed 20 Dec (Open decision 19). */
     val barClock: Color get() = if (Night.on) Color(0xFFBCC0C6) else Color(0xFFE6E8EB)
 
-    /** Date beside the clock in the menu bar over other apps, 24 Regular. Hiruna, 20 Dec; not in code yet. Night (= ink-muted night): agreed 20 Dec (Open decision 19). */
+    /** Date beside the clock in the menu bar over other apps, 24 Regular. At night it is ink-muted night (Open decision 19). BarView.kt. */
     val barDate: Color get() = if (Night.on) Color(0xFF8C9097) else Color(0xFFA3A7AF)
 
     /** Overlay bar Wi-Fi/Bluetooth marks (= ink.sec day). BarView.kt:165 Night (= ink-sec night): agreed 20 Dec (Open decision 19). */
     val barMark: Color get() = if (Night.on) Color(0xFFA3A7AF) else Color(0xFFB8BCC2)
 
-    /** Discover log kind colour: MARK rows and the Recording status. DiscoverOverlay.kt:123,156 */
+    /** Discover log kind colour: MARK rows. DiscoverOverlay.kt kindColor. The Recording status is in status-wait. */
     val logMark = Color(0xFFF0726B)
 
     /** Discover log kind colour: BCAST, STICKY. DiscoverOverlay.kt:157 */
@@ -423,16 +423,16 @@ object Palette {
     /** Discover log kind colour: ERROR. DiscoverOverlay.kt:161 */
     val logError = Color(0xFFFF8A80)
 
-    /** Sheen band on the primary title tab: white 14% by day, off at night. In the system the sheen is always drawn by day (.id-tab--sheen); the code's hidden gloss pref goes (Open decision 21, 20 Dec). ui/Parts.kt:471, 480-486 (component TitleTab) */
+    /** Sheen band on the primary title tab: white 14% by day, off at night. Always drawn by day; there is no setting for it. Parts.kt TitleTab. */
     val tabGloss: Color get() = if (Night.on) Color(0x00FFFFFF) else Color(0x24FFFFFF)
 
-    /** Tip box fill, white .06, same by night (README proposed surface-tip). MyCar.kt:416-420 (component Tip) */
+    /** Tip box fill, white .06, the same at night. MyCar.kt Tip (component Tip) */
     val tipFill = Color(0x0FFFFFFF)
 
     /** Tick on the chosen swatch, white in day and night (Swatches, SettingsScreen.kt:808-851) (component Swatches) */
     val swatchesTick = Color(0xFFFFFFFF)
 
-    /** Black the phone face fill is darkened toward at the top (25%); agreed recessed face, not in code yet (AppsScreen.kt:381) (component AppFace) */
+    /** Black the phone face fill is darkened toward at the top (25%), on the recessed face. AppFace.kt (component AppFace) */
     val appfacePhoneShade = Color(0xFF000000)
 
     /** Mask for the List's bottom fade, alpha only: black 86% then clear (DstIn, ui/AppsLayouts.kt:524-530) (component ListDial) */

@@ -124,16 +124,16 @@ object Dims {
     /** App face in the role chooser (Home.kt:477) */
     val sizeAppfaceS = 52.dp
 
-    /** Home tile title tab height (TitleKind.TILE and SMALL_TILE, Parts.kt:615-616); fits the 32/38 title. Stays 60 at every text size from 20 Dec (Small no longer shrinks text under the floor, so the bar keeps its height; code today: 52 at Small). Canvas draws 52: mismatch M1. */
+    /** Home tile title tab height (TitleKind.TILE and SMALL_TILE, Parts.kt); fits the 32/38 title. 60 at every text size: Small does not shrink the title or the bar. */
     val sizeTabTile = 60.dp
 
-    /** Sheet title tab height (TitleKind.SHEET, Parts.kt:619); fits the 32/38 sheet title (text floor 20 Dec). Canvas draws 52. */
+    /** Sheet title tab height (TitleKind.SHEET, Parts.kt); fits the 32/38 sheet title. */
     val sizeTabSheet = 54.dp
 
     /** Cards layout tab (TitleKind.CARD, Parts.kt:622); fits the 32/38 tab title (text floor 20 Dec). */
     val sizeTabCard = 52.dp
 
-    /** Mini card tab (TitleKind.MINI, Parts.kt:623): 40 in code; 48 fits the 32/38 tab title, text floor 20 Dec. */
+    /** Mini card tab height (TitleKind.MINI, Parts.kt); fits the 32/38 tab title. */
     val sizeTabMini = 48.dp
 
     /** Drawn height of the segmented control in the Settings strip and Quick controls (SettingsScreen.kt:145, Quick.kt:111). */
@@ -154,16 +154,16 @@ object Dims {
     /** Screen margin left, right and bottom (MainActivity.kt:489). */
     val sizeMargin = 28.dp
 
-    /** StatusTag height, fully rounded. Hiruna, 20 Dec; not in code yet. */
+    /** StatusTag height, fully rounded. Controls.kt StatusTag. */
     val sizeTag = 36.dp
 
-    /** Step dot (not current). Not in code yet as a token. */
+    /** Step dot (not current), and the height of the current step pill. Controls.kt StepDots. */
     val sizeStepDot = 10.dp
 
-    /** Current step pill length, 10 tall. Hiruna, 20 Dec; not in code yet. */
+    /** Current step pill length, 10 tall. Controls.kt StepDots. */
     val sizeStepPill = 28.dp
 
-    /** Message band height (Toast), full width on the bottom edge. Hiruna, 20 Dec; not in code yet. */
+    /** Message band minimum height, full width on the bottom edge. MessageBand.kt. */
     val sizeMessageBand = 64.dp
 
     /** Glyph in the 176 ring (phone tile). ui/Home.kt:266 (component ChromeRing) */
@@ -241,16 +241,16 @@ object Dims {
     /** Swatch disc diameter (Swatches, SettingsScreen.kt:808-851) (component Swatches) */
     val sizeSwatch = 44.dp
 
-    /** Swatch cell width: fits the longest name, "Cardinal red", at 24 (text floor 20 Dec; 84 in code, Swatches, SettingsScreen.kt:808-851) (component Swatches) */
+    /** Swatch cell width: fits the longest name, "Cardinal red", at 24. Swatches, SettingsScreen.kt (component Swatches) */
     val sizeSwatchCellW = 140.dp
 
-    /** Swatch cell height: dot 44 + gap 6 + the 24/30 name, with room for the 4 px chosen ring; fits the 24/30 name, text floor 20 Dec (76 = size-touch in code) (component Swatches) */
+    /** Swatch cell height: dot 44 + gap 6 + the 24/30 name, with room for the 4 px chosen ring. Swatches, SettingsScreen.kt (component Swatches) */
     val sizeSwatchCellH = 84.dp
 
     /** First-run answer card height (Answer, FirstRun.kt:138-141) (component AnswerCard) */
     val sizeAnswerCardH = 216.dp
 
-    /** First-run finish card minimum height (FinishCard, FirstRun.kt:214-248; 296 in code). 330 fits picture 64 + title 32/38 on two lines + body 24/30 on two lines + the 76 switch row, text floor 20 Dec. The step 3 screen still fits 600 at Medium only if the gap above the cards drops from 56 to 48: 28 + 10 + 32 + 46 + 48 + 330 + 76 + 28 = 598 (component FinishCard) */
+    /** First-run finish card minimum height (FinishCard, FirstRun.kt). 330 fits picture 64 + title 32/38 on two lines + body 24/30 on two lines + the 76 switch row. With a 48 gap above the cards, the step 3 screen fits 600 at Medium: 28 + 10 + 32 + 46 + 48 + 330 + 76 + 28 = 598 (component FinishCard) */
     val sizeFinishCardMinH = 330.dp
 
     /** Caret height in a focused TextField (CarField, MyCar.kt:432-478) (component TextField) */
@@ -337,7 +337,7 @@ object Dims {
     /** Now playing Play / Pause glyph (NowPlaying.kt:131-135) (component MediaKeys) */
     val mediaKeysGlyphPlay = 72.dp
 
-    /** Width of the Settings sections panel that holds the NavRows: 280 so "Home screen" fits at the 32/38 title (text floor 20 Dec; 260 in code, SettingsScreen.kt:170, literal). The options panel gives up the 20. (component NavRow) */
+    /** Width of the Settings sections panel that holds the NavRows: 280 so "Home screen" fits at the 32/38 title; grows with Text size › Large. SettingsScreen.kt (component NavRow) */
     val navRowListW = 280.dp
 
     /** Quick controls tile width at the 900 sheet (four equal tiles, gap 12; Quick.kt:87, weight-based in code) (component QuickTile) */
@@ -376,7 +376,7 @@ object Dims {
     /** Progress track height and the fill's minimum width (NowPlaying.kt:186, 192-195, literal in code) (component Progress) */
     val progressH = 6.dp
 
-    /** Spacer kept in place of the progress line when the source sends no position or length: track 6 + gap 8 + times 30, so it fits the 24/30 times, text floor 20 Dec (38 in code, NowPlaying.kt:124-125) (component Progress) */
+    /** Spacer kept in place of the progress line when the source sends no position or length: track 6 + gap 8 + times 30, so it fits the 24/30 times. NowPlaying.kt (component Progress) */
     val progressEmptyH = 44.dp
 
     /** Now playing cover size, and the height of the details column beside it (NowPlaying.kt:94, 150) (component NowPlaying) */
@@ -391,7 +391,7 @@ object Dims {
     /** Height of the role chooser (CarPlay / Radio app chooser): ui/Home.kt:451. Rows keep 76 with the 32/38 name (text floor 20 Dec) (component AppChooser) */
     val sizeAppChooserRoleH = 470.dp
 
-    /** Width of the Settings › Apps picker (AppPicker, ui/SettingsScreen.kt:1206); height 96% of the screen. Its rows are the role chooser's rows (one AppChooser, agreed 20 Dec, not in code yet) (component AppChooser) */
+    /** Width of the Settings › Apps picker (AppChooser, AppFace.kt); height 96% of the screen. Its rows are the role chooser's rows (component AppChooser) */
     val sizeAppChooserPickerW = 560.dp
 
     /** State-key underline, thumbnail cells (AppsScreen.kt:196, AppsLayouts.kt:133) */

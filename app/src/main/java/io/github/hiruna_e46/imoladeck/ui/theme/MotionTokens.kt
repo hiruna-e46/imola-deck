@@ -23,7 +23,7 @@ object Alphas {
     /** Outline CAR when there is no photo, ink-muted at 60% (MyCar.kt:184-217) (component MyCarTile) */
     const val myCarTilePhotoGlyphOpacity = 0.6f
 
-    /** StatusTag fill: the state's colour (status-ok / status-wait / status-none) at 16% behind the mark and word (agreed 20 Dec, not in code yet) (component StatusMark) */
+    /** StatusTag fill: the state's colour (status-ok / status-wait / status-none) at 16% behind the mark and word. Controls.kt StatusTag (component StatusMark) */
     const val statusMarkTint = 0.16f
 }
 
@@ -35,7 +35,7 @@ object Durations {
     /** Outgoing page fade, FastOutLinearIn (MainActivity.kt:455). M3 Short4. */
     const val durationShort = 200
 
-    /** Incoming page fade, FastOutSlowIn; non-Home pages rise 12 dp, Home scales 0.985 to 1 (MainActivity.kt:453-483). Proposed 250 (M3 Medium1): owner decision, not visible. */
+    /** Incoming page fade, FastOutSlowIn; non-Home pages rise 12 dp, Home scales 0.985 to 1 (MainActivity.kt). Also the step dots' move (Controls.kt StepDots). */
     const val durationMedium = 260
 
     /** Content swapped in place: Radio and Music card crossfade (Home.kt:225). M3 Medium2. */
@@ -59,7 +59,7 @@ object Durations {
     /** After this, the "didn't open" message shows (MainActivity.kt:185-187). */
     const val durationOpeningGiveUp = 10000
 
-    /** How long the message band stays; a touch on it closes it sooner. Hiruna, 20 Dec; not in code yet. */
+    /** How long the message band stays; a touch on it closes it sooner. MessageBand.kt. */
     const val durationMessage = 5000
 }
 
