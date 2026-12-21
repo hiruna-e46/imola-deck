@@ -72,20 +72,11 @@ object Palette {
     /** Chrome ring bezel linear gradient stop at 1. Parts.kt:674-692 */
     val chromeBezel5: Color get() = if (Night.on) Color(0xFF7A7F87) else Color(0xFFEEF0F3)
 
-    /** Ring well and app face radial gradient stop 0 (centre 38%,28%, r 0.8w). Parts.kt:744-747, AppsScreen.kt:392-395 */
-    val well0 = Color(0xFF4A4F57)
-
     /** Ring well and app face radial gradient stop 0.38 (centre 38%,28%, r 0.8w). Parts.kt:744-747, AppsScreen.kt:392-395 */
     val well1 = Color(0xFF23262B)
 
     /** Ring well and app face radial gradient stop 0.72 (centre 38%,28%, r 0.8w). Parts.kt:744-747, AppsScreen.kt:392-395 */
     val well2 = Color(0xFF0D0E11)
-
-    /** Ring well and app face radial gradient stop 1 (centre 38%,28%, r 0.8w). Parts.kt:744-747, AppsScreen.kt:392-395 */
-    val well3 = Color(0xFF050506)
-
-    /** Inner shade at the well rim (80%..100%). Parts.kt:759-764 */
-    val wellEdgeShade = Color(0x8C000000)
 
     /** Ring arc track, 260 deg. Parts.kt:769 */
     val ringTrack = Color(0x1FFFFFFF)
@@ -335,6 +326,9 @@ object Palette {
 
     /** Gap ring inside selected swatch / thumbnail. SettingsScreen.kt:829, AppsLayouts.kt:148 */
     val swatchGap = Color(0xFF08090B)
+
+    /** Light ring, 1 px, around a swatch that is not chosen (white 30%). Took over from toggle-track-on-border, retired with the old switch (Swatches, SettingsScreen.kt) (component Swatches) */
+    val swatchRingOff = Color(0x4CFFFFFF)
 
     /** Clock/date divider peak. Parts.kt:856 */
     val clockDivider: Color get() = if (Night.on) Color(0x2EFFFFFF) else Color(0x4CFFFFFF)

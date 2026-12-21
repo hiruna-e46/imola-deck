@@ -636,11 +636,6 @@ private fun ListHeading(
     )
 }
 
-// TODO(WP4): needs a token (plan 1.7, ListRow dark label width 300) in tokens.json, then regenerate.
-
-/** The phone row's label only reads in its dark ink on the solid part of the row: it stops before the fade. */
-private val PHONE_DARK_LABEL_MAX_W = 300.dp
-
 @Composable
 private fun ListRow(
     app: AppEntry,
@@ -713,7 +708,7 @@ private fun ListRow(
             BasicText(
                 app.label,
                 style = text(TypeScale.title, ink),
-                modifier = if (ink == Palette.inkDark) Modifier.widthIn(max = PHONE_DARK_LABEL_MAX_W) else Modifier,
+                modifier = if (ink == Palette.inkDark) Modifier.widthIn(max = Dims.listRowPhoneLabelMaxW) else Modifier,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

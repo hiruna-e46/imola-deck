@@ -280,8 +280,8 @@ object Dims {
     /** List row chevron, stroke 2 (AppsLayouts.kt:686) (component ListRow) */
     val listRowChevron = 26.dp
 
-    /** List row pin mark, stroke 1.9 (AppsLayouts.kt:687) (component ListRow) */
-    val listRowPin = 22.dp
+    /** Most the phone app row's label may take in its dark ink, so it stays on the solid part of the accent row, before the fade (AppsLayouts.kt) (component ListRow) */
+    val listRowPhoneLabelMaxW = 300.dp
 
     /** Dial column on the driver's side of the All apps List (ui/AppsLayouts.kt:383-384, 444-446) (component ListDial) */
     val listDialColumnW = 200.dp
@@ -349,6 +349,12 @@ object Dims {
     /** Night mode row height on the Quick controls sheet (Quick.kt:96-102) (component QuickTile) */
     val quickTileNightH = 96.dp
 
+    /** Width of the Night mode group on the Quick controls sheet at Text size Small and Medium: fits "Headlights" in SemiBold (4 x 130) (Quick.kt) (component Segmented) */
+    val quickNightSegmentedW = 520.dp
+
+    /** Width of the Night mode group on the Quick controls sheet at Text size Large (4 x 147); the row still leaves "Night mode" its 215 (Quick.kt) (component Segmented) */
+    val quickNightSegmentedWLarge = 590.dp
+
     /** SignalLine min height on the This unit sheet (ThisUnit.kt:142-179, literal in code) (component InfoRows) */
     val infoRowsSignalMinH = 100.dp
 
@@ -363,6 +369,9 @@ object Dims {
 
     /** Fact label width on the About sheet (SettingsScreen.kt:1184-1190) (component InfoRows) */
     val infoRowsFactLabelW = 170.dp
+
+    /** Name column of the Unit check read-out (UnitCheckOverlay.kt) (component InfoRows) */
+    val unitCheckLabelW = 210.dp
 
     /** Progress track height and the fill's minimum width (NowPlaying.kt:186, 192-195, literal in code) (component Progress) */
     val progressH = 6.dp

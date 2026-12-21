@@ -668,11 +668,6 @@ private fun segmentStyle(on: Boolean) = if (on) {
     text(TypeScale.body, Palette.inkText)
 }
 
-/** The swatch's light ring when not chosen (white 30%). */
-// TODO(WP4): needs its own token. tokens.json's toggle-track-on-border (#ffffff4c), which the
-// Swatches README names for this ring, is retired with the old switch; bar-divider has the same white 30%.
-private val SwatchRingOff = Palette.barDivider
-
 @Composable
 private fun Swatches() {
     val p = LocalPrefs.current
@@ -707,7 +702,7 @@ private fun Swatches() {
                                     drawCircle(Palette.swatchRingOn, radius = r + ring)
                                     drawCircle(Palette.swatchGap, radius = r + gap)
                                 } else {
-                                    drawCircle(SwatchRingOff, radius = r + rim)
+                                    drawCircle(Palette.swatchRingOff, radius = r + rim)
                                 }
                                 drawCircle(disc, radius = r)
                             }

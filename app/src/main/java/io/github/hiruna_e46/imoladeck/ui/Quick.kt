@@ -47,12 +47,6 @@ import kotlinx.coroutines.delay
 internal val NIGHT_MODES = listOf("auto", "lights", "on", "off")
 internal val NIGHT_LABELS = listOf("Sunset", "Headlights", "On", "Off")
 
-// TODO(WP4): add tokens for the Night mode group's width (quick-night-segmented-w 520 / -large 600 in
-// tokens.json, Code-handoff rule 3) and use them here. 520 fits "Headlights" in SemiBold at Medium
-// (4 x 130); at Large it needs 590 (4 x 147), and the row still leaves "Night mode" its 215.
-private val NightGroupW = 520.dp
-private val NightGroupWLarge = 590.dp
-
 /**
  * Quick controls: one sheet with the four things reached for most (Wi-Fi, Bluetooth, the hotspot's
  * state, the unit's sound page) and Night mode. It opens from the key in the top strip, and from
@@ -131,7 +125,7 @@ fun QuickControls(apps: List<AppEntry>, top: Dp? = null, onClose: () -> Unit, on
                             NIGHT_LABELS,
                             NIGHT_MODES.indexOf(p.nightMode).coerceAtLeast(0),
                             // Wider at Text size › Large, so "Headlights" is never cut.
-                            modifier = Modifier.width(if (p.largeText) NightGroupWLarge else NightGroupW),
+                            modifier = Modifier.width(if (p.largeText) Dims.quickNightSegmentedWLarge else Dims.quickNightSegmentedW),
                             controlHeight = Dims.sizeControlStrip,
                             fill = true,
                         ) { p.nightMode = NIGHT_MODES[it] }

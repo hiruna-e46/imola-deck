@@ -38,7 +38,6 @@ RETIRED = {
     "appface-highlight",                                  # dropped by the recessed face
     "toggle-track-on", "toggle-track-on-border",          # old switch
     "toggle-knob-off-top", "toggle-knob-off-bottom",      # old switch
-    "row-edit-start", "row-edit-mid",                     # All apps editing removed
     "duration-toast", "radius-12", "shadow-toast",        # toast pill -> message band
     "status-mark-dot",                                    # hotspot dot -> StatusTag
     "size-button-diag",                                   # diag buttons -> row size 48

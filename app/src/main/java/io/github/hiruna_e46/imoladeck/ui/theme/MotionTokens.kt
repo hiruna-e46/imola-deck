@@ -17,9 +17,6 @@ object Alphas {
     /** List row chevron, ink-muted at 80% (AppsLayouts.kt:686) (component ListRow) */
     const val listRowChevronOpacity = 0.8f
 
-    /** List row pin mark, ink-muted at 55% (AppsLayouts.kt:687) (component ListRow) */
-    const val listRowPinOpacity = 0.55f
-
     /** 6 px accent glow under the scroll mark by day; at night there is no glow (bundle.css sets it to 0 under [data-theme="night"]) (ui/AppsLayouts.kt:415-438) (component ListDial) */
     const val listDialMarkGlowOpacity = 0.25f
 

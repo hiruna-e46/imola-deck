@@ -42,9 +42,6 @@ import io.github.hiruna_e46.imoladeck.ui.theme.Palette
 import io.github.hiruna_e46.imoladeck.ui.theme.TypeScale
 import kotlinx.coroutines.delay
 
-/** The name column of the read-out. TODO(WP4): needs a token (unit-check-label-w 210, Code-handoff rule 3). */
-private val KEY_COL = 210.dp
-
 /**
  * The Unit check screen (Settings › System › Diagnostics › Unit check). On the left, what Imola Deck
  * read from the unit; on the right, the apps the bar has seen, each with a key to keep the bar
@@ -127,7 +124,7 @@ fun UnitCheckOverlay(apps: List<AppEntry>, onDismiss: () -> Unit) {
                             items(g.rows) { (k, v) ->
                                 Row(Modifier.padding(vertical = 1.dp), horizontalArrangement = Arrangement.spacedBy(Dims.space10)) {
                                     // The name wraps in its column rather than being cut.
-                                    BasicText(k, style = small, modifier = Modifier.width(KEY_COL))
+                                    BasicText(k, style = small, modifier = Modifier.width(Dims.unitCheckLabelW))
                                     BasicText(v, style = body, modifier = Modifier.weight(1f))
                                 }
                             }
