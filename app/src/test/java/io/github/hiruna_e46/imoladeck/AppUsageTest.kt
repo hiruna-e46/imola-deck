@@ -154,6 +154,26 @@ class AppUsageTest {
     }
 
     @Test
+    fun aClockThatJumpsAheadDoesNotWipeTheHistory() {
+        // The clock jumps a year ahead (a bad network or GPS time), a launch is made, then it is put right.
+        val raw = history(*opened(video, 4, now - day), *opened(files, 2, now - 2 * day), waze to now - 40 * day)
+        val ahead = now + 365 * day
+        val recorded = AppUsage.record(raw, spotify.key, ahead)
+        // The last 30 days before the newest launch stay; the one already out of the window goes.
+        assertEquals(7, AppUsage.parse(recorded).size)
+        assertTrue(AppUsage.parse(recorded).none { it.key == waze.key })
+        // Back to the right time: they count as before, and the launch stamped a year ahead does not.
+        val use = AppUsage.counts(recorded, now)
+        assertEquals(4, use[video.key]?.count)
+        assertEquals(2, use[files.key]?.count)
+        assertNull(use[spotify.key])
+        // The next launch at the right time keeps them too.
+        val next = AppUsage.counts(AppUsage.record(recorded, music.key, now + hour), now + hour)
+        assertEquals(4, next[video.key]?.count)
+        assertEquals(1, next[music.key]?.count)
+    }
+
+    @Test
     fun aLaunchAFewHoursAheadOfTheClockCountsAsNow() {
         // The clock was corrected back by three hours since these launches.
         val raw = history(video to now + 3 * hour, files to now - hour)

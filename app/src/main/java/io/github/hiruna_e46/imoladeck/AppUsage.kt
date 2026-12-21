@@ -16,8 +16,11 @@ import java.util.Locale
  *   launch on record stands in for "now", both for the ranking and for the new launch's time;
  * - a launch up to [FUTURE_SLACK_MS] ahead of the clock counts as made now (a small correction);
  *   one further ahead is not counted but is kept, so a clock that jumps back never wipes the
- *   history. Only launches older than the window are dropped, and the [MAX_LINES] cap drops the
- *   earliest recorded lines.
+ *   history;
+ * - a clock that jumps ahead by more than the window (a bad time from the network or GPS) does not
+ *   wipe it either: the 30 days before the newest launch on record are kept, so the history is
+ *   still there once the clock is put right.
+ * Apart from that, the [MAX_LINES] cap drops the earliest recorded lines.
  *
  * Plain Kotlin with no Android classes, so it is tested on the JVM (AppUsageTest).
  */
@@ -76,7 +79,10 @@ object AppUsage {
         if (key.isEmpty() || key.any { it == '\t' || it == '\n' || it == '\r' }) return raw
         val launches = parse(raw)
         val ref = effectiveNow(launches, now)
-        val from = ref - WINDOW_MS
+        // A clock that jumped ahead by more than the window would drop every launch: then the 30
+        // days before the newest launch are kept instead, and count again once the clock is right.
+        val newest = launches.maxOfOrNull { it.at }
+        val from = if (newest != null && ref - newest > WINDOW_MS) newest - WINDOW_MS else ref - WINDOW_MS
         val kept = launches.filter { it.at >= from } + Launch(key, ref)
         return kept.takeLast(MAX_LINES).joinToString("\n") { "${it.key}\t${it.at}" }
     }

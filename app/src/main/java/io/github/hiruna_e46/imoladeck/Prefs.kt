@@ -84,13 +84,15 @@ class Prefs(context: Context) {
 
     /**
      * Apps opened from Imola Deck, for "your 5 most used" in All apps: one line per launch, newest
-     * last (see AppUsage). The driver's own usage, so it is not logged (no HealthLog line) and not
-     * observed by the screens: All apps reads it once each time it is opened, so nothing reorders
-     * while it is on screen. The key starts with "app_launch", which the health log also leaves out.
+     * last (see AppUsage). The driver's own usage, so it is not logged (unlike the other settings,
+     * its setter writes no HealthLog line) and not observed by the screens: All apps reads it once
+     * each time it is opened, so nothing reorders while it is on screen.
      */
     var appLaunches: String
         get() = sp.getString(KEY_APP_LAUNCHES, "") ?: ""
         set(value) {
+            // TODO(WP4): add key.startsWith("app_launch") to HealthLog.pref's skip list (audit Q5),
+            //  so the history stays out of the log even if this ever becomes an observed stringPref.
             sp.edit().putString(KEY_APP_LAUNCHES, value).apply()
         }
 
@@ -157,7 +159,7 @@ class Prefs(context: Context) {
     }
 
     companion object {
-        /** Starts with "app_launch": HealthLog.pref leaves every key that does out of the health log. */
+        /** The launch history's key. Starts with "app_launch", the prefix the health log is to leave out. */
         const val KEY_APP_LAUNCHES = "app_launches"
 
         @Volatile private var shared: Prefs? = null

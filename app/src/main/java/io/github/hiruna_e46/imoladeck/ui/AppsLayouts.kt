@@ -1,6 +1,5 @@
 package io.github.hiruna_e46.imoladeck.ui
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -267,7 +266,7 @@ private fun dialTravel(t: Float): Float = part(t, 0f, 0.55f)
 private fun dialScale(d: Float): Float = HOME_RING / DIAL + (1f - HOME_RING / DIAL) * d
 
 /** Eases 0..1 slices of the List's entrance: [from] to [from]+[len] of the whole move. */
-private fun part(t: Float, from: Float, len: Float): Float = FastOutSlowInEasing.transform(((t - from) / len).coerceIn(0f, 1f))
+private fun part(t: Float, from: Float, len: Float): Float = Easings.easingEnter.transform(((t - from) / len).coerceIn(0f, 1f))
 
 /** The List's own header: time and date on one side, the title on the other. The dial below is Home. */
 @Composable

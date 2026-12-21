@@ -33,7 +33,7 @@ class PrefsTest {
     }
 
     @Test
-    fun theLaunchHistoryKeyIsOneTheHealthLogLeavesOut() {
+    fun theLaunchHistoryKeyStartsWithAppLaunch() {
         assertTrue(Prefs.KEY_APP_LAUNCHES.startsWith("app_launch"))
     }
 }
