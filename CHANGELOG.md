@@ -13,11 +13,12 @@ This will be 0.2.0, the first public release.
   cover, the song and previous, play and next keys. Needs notification access.
 - Now playing: one screen for every source, with the cover, song, artist, album, progress and
   large keys.
-- All apps in three layouts: List, Cards and Grid. The apps for driving come first.
+- All apps in three layouts: List, Cards and Grid. Your 5 most used apps come first, then every
+  app from A to Z.
 - Quick controls: Wi-Fi, Bluetooth, hotspot status, a shortcut to the unit's sound page and Night
   mode, in one sheet that works while driving.
 - Settings in two tabs: Imola Deck for the launcher, and Unit with tiles that open the unit's own
-  pages. On a unit that sends the car's speed, only Night mode can be changed while moving.
+  pages.
 - Three accent reds (Dash red, Imola red and Cardinal red) and three text sizes.
 - Driver side: what you press sits nearest you, for right-hand or left-hand drive.
 - Night mode by sunset (from the unit's time zone, no location), by the headlights, or fixed.
@@ -26,9 +27,9 @@ This will be 0.2.0, the first public release.
   in other apps. Each card has a switch; Done opens Android's pages one at a time.
 - Opening feedback: a tile or row says "Opening…" when an app takes a moment, and a short message
   says so when an app didn't open. If the radio app doesn't open, Imola Deck asks which app to use.
-- Edit All apps (parked only): pin up to four apps to the top, hide apps you never use and
-  rename them. Reset keeps these edits.
-- Navigation app (Settings › Apps): your maps app is listed with the apps for driving.
+- Most used in All apps: worked out on the unit from the apps you open from Imola Deck over the
+  last 30 days. Until there are five, the phone app and radio app chosen in Settings › Apps,
+  then music, Bluetooth and a maps app fill the gaps. Reset keeps your most used apps.
 - Settings › System shows whether Imola Deck is the Home app.
 - This unit (Settings › Unit): the signals Imola Deck reads from the unit, each marked Working,
   Not seen yet or Not on this unit.
@@ -43,6 +44,21 @@ This will be 0.2.0, the first public release.
 - Diagnostics (Settings › System): frame timing, the last crash, a Unit check of what the
   launcher can read and do on this unit, and the Discover logger for adding support for a unit.
 
+### Changed
+- A new look from the Imola Deck design system: new buttons and switches, status tags such as
+  Working and Not seen yet, every message in one band along the bottom of the screen, app faces
+  set into the panel, and step dots in the first run.
+- Bigger text: nothing is smaller than 24, and the main text on each screen is 32. Text size ›
+  Large makes every screen bigger; Small now shrinks only the largest titles.
+- The driving lock is removed: Settings, the My car editor, the first run and All apps no longer
+  lock or close while the car moves.
+- All apps is your 5 most used apps, then every app from A to Z. Editing All apps (pin, hide,
+  rename) and the Navigation app row in Settings › Apps are gone; earlier edits are cleared once.
+- Menu bar in other apps shows the date beside the clock, and turns to its night colours with the
+  launcher, also while the launcher is hidden behind another app.
+- The health log no longer says Android asked Imola Deck to free memory each time another app
+  comes to the front.
+
 ### Permissions and privacy
 - No internet permission. The app cannot reach the internet or the local network.
 - `CHANGE_WIFI_STATE`, `BLUETOOTH` and `BLUETOOTH_ADMIN` for the Quick controls switches.
@@ -53,5 +69,7 @@ This will be 0.2.0, the first public release.
   of settings that hold a device name, a network name or a password. They never contain the text
   of a notification. A log can still hold your phone's name or a song title: read it before you
   share it.
+- When you opened each app from Imola Deck, for most used, stays on the unit: 30 days at most,
+  never in the health log or a saved report.
 
 See [PRIVACY.md](PRIVACY.md).

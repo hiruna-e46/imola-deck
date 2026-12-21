@@ -35,9 +35,10 @@ reporting. CI fails a build whose APK asks for a network permission.
 
 Every screen works by day and by night, with the driver on either side.
 
-It is used in a moving car. Touch areas in the launcher's own screens are at least 76 dp tall
-(buttons on sheets are 60 dp), text is readable at a glance, and anything that needs reading or
-typing stays in Settings, which locks while moving on a unit that sends the car's speed.
+It is used in a moving car. Touch areas in the launcher's own screens are at least 76 dp tall,
+text is readable at a glance (never under 24, main text 32, from the type scale in
+`design/tokens.json`), and anything that needs reading or typing stays in Settings. Nothing
+locks while the car moves, so keep every screen as calm to use driving as parked.
 
 The unit's graphics chip is weak. Animate inside `graphicsLayer`, avoid off-screen layers, and
 say in the pull request how you checked the frame rate (Settings › System › Diagnostics).

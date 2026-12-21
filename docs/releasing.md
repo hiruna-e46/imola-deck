@@ -102,10 +102,11 @@ counts as not run. A bug found in the car adds a step here in the same change as
 
 1. Start from ignition off. Home appears with the right time; nothing flashes black.
 2. Press the unit's Home key from another app. Home shows.
-3. Open All apps, scroll, open an app, come back. The list draws fully and the dial returns.
+3. Open All apps, scroll, open an app, come back. The list draws fully and the dial returns; the
+   app you opened counts towards the 5 most used at the top.
 4. Play music. The Music card shows the song; its keys work; Now playing opens.
 5. Open Quick controls. Switch Bluetooth off and on.
-6. Drive off. Settings rows dim and say why; they unlock within a few seconds of stopping.
+6. Drive off. Nothing locks or closes: Settings and the My car editor work as they do parked.
 7. With the bar on: it shows over another app, with the right time, and hides on Home.
 8. With the bar on and another app in front, select reverse while parked. The bar must not sit
    on the camera picture.
@@ -122,6 +123,7 @@ counts as not run. A bug found in the car adds a step here in the same change as
 13. Night mode with the headlights on and off, by day and after dark.
 14. The phone tile with the phone connected and not connected.
 15. My car editor: a large photo, a cut-out, and a cancelled picker.
-16. Reset all settings. The car photo, the driver side and the first-run answers stay.
+16. Reset all settings. The car photo, the driver side, the first-run answers and the most used
+    apps stay.
 17. Diagnostics, Unit check and Discover open, record and save. The Unit report's lines match
     the "My unit" form and show no serial number or address.

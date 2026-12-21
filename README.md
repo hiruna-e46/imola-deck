@@ -33,10 +33,10 @@ It is built for Android 8 and later. Its screens have been drawn on a computer a
 not laid out for yet. Finding your CarPlay, Android Auto and radio apps, the Music card, Now
 playing and Quick controls use standard Android, so they should not depend on the unit.
 
-What depends on the unit is what the car tells it. The car's speed, which locks Settings while
-you drive, and the "connected" line on the phone tile are read the way Jancar firmware on
-AutoChips units sends them. On a unit that sends them another way those features stay off and
-the rest carries on. Settings › Unit › This unit shows which signals have arrived.
+What depends on the unit is what the car tells it. The car's speed (listed in the Unit report)
+and the "connected" line on the phone tile are read the way Jancar firmware on AutoChips units
+sends them. On a unit that sends them another way those features stay off and the rest carries
+on. Settings › Unit › This unit shows which signals have arrived.
 
 If you try it, please tell us how it went, working or not, with the
 [My unit form](https://github.com/hiruna-e46/imola-deck/issues/new?template=unit_report.yml).
@@ -69,15 +69,17 @@ Android Auto or Phone) and a My car tile with your own text and photo. While mus
 becomes a Music card with the cover, the song and previous, play and next keys. Tapping it opens
 Now playing.
 
-All apps lists every app with the ones for driving first. It has three layouts: List (a list on
-an arc beside a dial that is the Home button), Cards and Grid.
+All apps shows your 5 most used apps first, then every app from A to Z. Until you have opened a
+few, the apps for driving fill the top five. It has three layouts: List (a list on an arc beside
+a dial that is the Home button), Cards and Grid.
 
 Quick controls, the key in the top strip, holds Wi-Fi, Bluetooth, hotspot status, a shortcut to
 the unit's sound page and Night mode. Settings opens from there. It has two tabs: Imola Deck
 (Display, Home screen, Apps, Start-up, System) and Unit (tiles that open the unit's own pages).
-On a unit that sends the car's speed, only Night mode can be changed while moving (see Driving).
 
-Every screen mirrors for left-hand and right-hand drive.
+Every screen mirrors for left-hand and right-hand drive. Text is never smaller than 24 (on a
+1024×600 screen), and the main text on each screen is 32; Settings › Display › Text size › Large
+makes it bigger.
 
 Menu bar in other apps (Settings › System, off by default) draws a slim bar with the clock and
 Quick controls, Back and Home keys over other apps, for units with no Back button. It is
@@ -119,7 +121,7 @@ shows which signals your unit has sent.
 | Media sessions (needs notification access) | The Music card and Now playing |
 | `Settings.Global` `phoneMode` | The phone tile's Connected line |
 | `Settings.System` `screen_brightness` dropping | Night mode › Headlights |
-| `com.autoai.action.carinfo` `driving_speed` | Locking Settings while moving |
+| `com.autoai.action.carinfo` `driving_speed` | The Unit report's car signals only |
 | The unit's time zone and clock | Night mode › Sunset |
 | `persist.jancar.right.drive` | The starting answer for Driver side |
 
@@ -132,10 +134,10 @@ Set Imola Deck up while parked. It is a hobby project that has been driven in on
 assessed it against any rule on driver distraction, and it comes with no warranty (see the
 licence).
 
-The driving lock is a convenience, not a safety system. It needs the unit to send the car's
-speed, which not every unit does: Settings › Unit › This unit shows whether yours has. Without a
-speed reading nothing locks, and if the readings stop while moving the lock lets go after half a
-minute. It covers Settings and the My car editor only.
+Nothing locks while the car moves: Settings, the My car editor and every other screen work the
+same parked or driving, and what is safe to touch is up to the driver. This departs from
+guidelines such as NHTSA's driver-distraction guidelines, which ask for settings and typing to be
+locked while moving.
 
 ## Known limits
 
@@ -146,8 +148,6 @@ minute. It covers Settings and the My car editor only.
   unit's built-in apps.
 - Night mode › Sunset works from the unit's time zone, not its location. Far from the zone's
   reference city it can be out by an hour or more. Use Headlights there.
-- The driving lock covers Settings and the My car editor. Apps are never locked. The lock has not
-  yet been confirmed on a drive.
 - English only, with a 24-hour or 12-hour clock and a fixed date format.
 - Android 10 and later are untested.
 

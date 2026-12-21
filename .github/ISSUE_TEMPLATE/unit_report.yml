@@ -62,7 +62,6 @@ body:
         - label: The main tile opens CarPlay or Android Auto
         - label: The Music card shows the song and its keys work
         - label: Night mode follows the headlights
-        - label: Settings locks while moving and unlocks when stopped
         - label: The launcher stays the Home app after the unit sleeps and wakes
   - type: textarea
     id: notes

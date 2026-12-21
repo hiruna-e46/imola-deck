@@ -7,8 +7,9 @@ anything anywhere: no accounts, no analytics, no crash reporting, no ads.
 
 - The list of installed apps, to show them in All apps and to open the phone app, Radio and the
   others.
-- The unit's speed, screen brightness, phone mode and driver-side setting, to lock Settings while
-  moving, follow the headlights, show whether the phone is connected and place the controls.
+- The unit's speed, screen brightness, phone mode and driver-side setting, to follow the
+  headlights, show whether the phone is connected and place the controls. The speed is only
+  listed in the Unit report and Unit check: nothing locks while you drive.
 - Your phone's name, as the unit announces it when CarPlay connects. It is shown on the phone
   tile and kept in memory only, never saved.
 - What is playing in other apps, only if you grant notification access: the song, artist, cover
@@ -33,6 +34,9 @@ anything anywhere: no accounts, no analytics, no crash reporting, no ads.
 ## What it keeps on the unit
 
 - Your settings, and the text and photo you add to the My car tile.
+- When you opened each app from Imola Deck over the last 30 days (up to 500 launches), so All
+  apps can show your 5 most used first. It stays on the unit, is not in the health log or any
+  saved report, and is kept when you reset Settings. Uninstalling the app removes it.
 - Three yes-or-no notes of whether this unit has ever sent a speed reading, reported the phone
   connection, or dimmed its screen for the headlights, and a count of how many drives Imola Deck
   has seen begin (up to 100). The This unit sheet uses them to tell "not seen yet" from "not on
@@ -40,10 +44,9 @@ anything anywhere: no accounts, no analytics, no crash reporting, no ads.
 - A health log of the launcher itself: its starts, crashes, freezes and errors, which of its
   screens was open, which settings were changed (not the My car text), which of the unit's pages
   you opened, which app the Music card followed, when the bar showed or hid and for which app,
-  when Wi-Fi or Bluetooth was switched from Quick controls, when the car started moving and came
-  to rest (the moments Settings locks and unlocks: no speed, no place), Android's own warnings
-  about the app, and the last crash. Bluetooth/Wi-Fi addresses and the Android ID are hidden
-  before a line is written.
+  when Wi-Fi or Bluetooth was switched from Quick controls, Android's own warnings about the app,
+  and the last crash. Bluetooth/Wi-Fi addresses and the Android ID are hidden before a line is
+  written.
 
 All of this sits in the app's private storage and is removed when you uninstall the app.
 
