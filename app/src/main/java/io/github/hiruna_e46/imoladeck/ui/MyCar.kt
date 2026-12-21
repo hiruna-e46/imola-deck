@@ -72,6 +72,7 @@ import io.github.hiruna_e46.imoladeck.ui.theme.Durations
 import io.github.hiruna_e46.imoladeck.ui.theme.Palette
 import io.github.hiruna_e46.imoladeck.ui.theme.TypeScale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -246,10 +247,11 @@ fun ColumnScope.CarEditor() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
-    val accent = p.accent
 
     // What was there when the editor opened, for Undo. The photo file is copied aside off the main
-    // thread; the lock keeps Remove and Undo from touching the files before that copy is done.
+    // thread; the lock keeps a new photo, Remove and Undo from touching the files before that copy is
+    // done, and from running over each other. Each of those runs to the end even if the editor closes
+    // part way (NonCancellable), so the files and the settings never disagree.
     val start = remember { listOf(p.carLine1, p.carLine2, p.carPhotoRev, p.carCutout, p.carZoom, p.carDx, p.carDy) }
     val files = remember { Mutex() }
     LaunchedEffect(Unit) { files.withLock { withContext(Dispatchers.IO) { CarPhoto.snapshotForUndo(ctx) } } }
@@ -281,17 +283,23 @@ fun ColumnScope.CarEditor() {
             busy = true
             error = null
             scope.launch {
-                val result = CarPhoto.import(ctx, uri)
-                busy = false
-                if (result == null) {
-                    error = "That file couldn’t be opened as a photo. Try a JPG or PNG."
-                } else {
-                    p.carCutout = result.cutout
-                    zoom = 1f
-                    dx = 0f
-                    dy = 0f
-                    p.carPhotoRev = p.carPhotoRev + 1
-                    changed = true
+                withContext(NonCancellable) {
+                    val result = files.withLock { CarPhoto.import(ctx, uri) }
+                    busy = false
+                    if (result == null) {
+                        error = "That file couldn’t be opened as a photo. Try a JPG or PNG."
+                    } else {
+                        p.carCutout = result.cutout
+                        // Saved here too, not only by the wait above, in case the editor closes now.
+                        p.carZoom = 1000
+                        p.carDx = 0
+                        p.carDy = 0
+                        zoom = 1f
+                        dx = 0f
+                        dy = 0f
+                        p.carPhotoRev = p.carPhotoRev + 1
+                        changed = true
+                    }
                 }
             }
         }
@@ -377,14 +385,17 @@ fun ColumnScope.CarEditor() {
                     if (p.carPhotoRev != 0) {
                         FlatKey(Glyphs.CLOSE, "Remove", size = FlatKeySize.Page) {
                             scope.launch {
-                                files.withLock { withContext(Dispatchers.IO) { CarPhoto.remove(ctx) } }
-                                p.carPhotoRev = 0
-                                changed = true
+                                withContext(NonCancellable) {
+                                    files.withLock { withContext(Dispatchers.IO) { CarPhoto.remove(ctx) } }
+                                    p.carPhotoRev = 0
+                                    changed = true
+                                }
                             }
                         }
                     }
                 }
-                error?.let { BasicText(it, style = text(TypeScale.body, AccentPalette.accentTint(accent, Night.on))) }
+                // A problem in the waiting amber, never red (and never the accent, which reads as a control).
+                error?.let { BasicText(it, style = text(TypeScale.body, Palette.statusWait)) }
                 val note = when {
                     p.carPhotoRev == 0 -> "No photo yet. The tile shows an outline of a car."
                     p.carCutout -> "Cut-out photo: shown without a background, with a shadow under it."
@@ -411,21 +422,23 @@ fun ColumnScope.CarEditor() {
                     if (changed) {
                         FlatKey(Glyphs.UNDO, "Undo changes", size = FlatKeySize.Page) {
                             scope.launch {
-                                files.withLock { withContext(Dispatchers.IO) { CarPhoto.restoreUndo(ctx) } }
-                                p.carLine1 = start[0] as String
-                                p.carLine2 = start[1] as String
-                                p.carCutout = start[3] as Boolean
-                                p.carZoom = start[4] as Int
-                                p.carDx = start[5] as Int
-                                p.carDy = start[6] as Int
-                                // A new number so the tile reloads the restored file.
-                                p.carPhotoRev = if (start[2] as Int == 0) 0 else p.carPhotoRev + 1
-                                line1 = TextFieldValue(p.carLine1, TextRange(p.carLine1.length))
-                                line2 = TextFieldValue(p.carLine2, TextRange(p.carLine2.length))
-                                zoom = p.carZoom / 1000f
-                                dx = p.carDx / 1000f
-                                dy = p.carDy / 1000f
-                                changed = false
+                                withContext(NonCancellable) {
+                                    files.withLock { withContext(Dispatchers.IO) { CarPhoto.restoreUndo(ctx) } }
+                                    p.carLine1 = start[0] as String
+                                    p.carLine2 = start[1] as String
+                                    p.carCutout = start[3] as Boolean
+                                    p.carZoom = start[4] as Int
+                                    p.carDx = start[5] as Int
+                                    p.carDy = start[6] as Int
+                                    // A new number so the tile reloads the restored file.
+                                    p.carPhotoRev = if (start[2] as Int == 0) 0 else p.carPhotoRev + 1
+                                    line1 = TextFieldValue(p.carLine1, TextRange(p.carLine1.length))
+                                    line2 = TextFieldValue(p.carLine2, TextRange(p.carLine2.length))
+                                    zoom = p.carZoom / 1000f
+                                    dx = p.carDx / 1000f
+                                    dy = p.carDy / 1000f
+                                    changed = false
+                                }
                             }
                         }
                     }
