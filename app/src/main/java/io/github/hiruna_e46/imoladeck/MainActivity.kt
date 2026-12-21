@@ -44,7 +44,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.hiruna_e46.imoladeck.bar.BarService
-import io.github.hiruna_e46.imoladeck.bar.NightWatch
 import io.github.hiruna_e46.imoladeck.diag.Diag
 import io.github.hiruna_e46.imoladeck.diag.Discover
 import io.github.hiruna_e46.imoladeck.diag.HealthLog
@@ -162,13 +161,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Boot.init(applicationContext)
-        NightWatch.start(applicationContext, prefs)
         state.screen = homeOrSetup()
         openAsked(intent)
         setContent {
-            // TODO(WP4): audit Q18: move these effects into LauncherEffects() and the overlays below into
-            // Overlays(), so a message or an app tap doesn't run this whole root again. Left until the
-            // All apps editing lines (WP3) have gone from here.
+            // Still to do (audit Q18): move these effects into LauncherEffects() and the overlays below
+            // into Overlays(), so a message or an app tap doesn't run this whole root again.
             LaunchedEffect(prefs.fullscreen, Typing.active) { applyBars(prefs.fullscreen, Typing.active) }
             LaunchedEffect(state.screen) {
                 HealthLog.add("SCREEN", state.screen.name.lowercase())

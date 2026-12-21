@@ -22,6 +22,8 @@ object Boot {
         val prefs = Prefs.get(app)
         TextScale.prefs = prefs
         UnitData.start(app, prefs)
+        // Night for the launcher, the bar and its Quick controls, whichever of them starts first.
+        NightWatch.start(app, prefs)
         Radios.start(app)
         // The driver wants the bar and the unit has switched it off (some do at every ignition-off): put it back.
         BarService.ensure(app, prefs)

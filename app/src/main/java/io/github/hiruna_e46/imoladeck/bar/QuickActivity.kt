@@ -15,6 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import io.github.hiruna_e46.imoladeck.AppRepo
 import io.github.hiruna_e46.imoladeck.Boot
 import io.github.hiruna_e46.imoladeck.MainActivity
+import io.github.hiruna_e46.imoladeck.NightWatch
 import io.github.hiruna_e46.imoladeck.UnitData
 import io.github.hiruna_e46.imoladeck.diag.HealthLog
 import io.github.hiruna_e46.imoladeck.ui.DesignScale
@@ -37,7 +38,6 @@ class QuickActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = Boot.init(applicationContext)
-        NightWatch.start(applicationContext, prefs)
         current = WeakReference(this)
         // Drawn edge to edge, so the dimming reaches under the bar.
         WindowCompat.setDecorFitsSystemWindows(window, false)
