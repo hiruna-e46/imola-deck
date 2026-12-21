@@ -120,7 +120,7 @@ fun ColumnScope.FirstRunScreen(openPages: (List<String>) -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             StepDots(steps, step)
-            // Room between the dots, the question and the answers, so each reads as its own line (his canvas note, 20 Dec).
+            // Room between the dots, the question and the answers, so each reads as its own line.
             Spacer(Modifier.height(Dims.space32))
             BasicText(
                 when (step) {
@@ -249,7 +249,7 @@ private fun RowScope.FinishCard(f: Finish, on: Boolean, onChange: (Boolean) -> U
                 style = text(TypeScale.title, if (on) Palette.inkBright else Palette.inkText).copy(textAlign = TextAlign.Center),
                 maxLines = 2,
             )
-            // One sentence under the title: the title alone does not say what it does (his note, 20 Dec).
+            // One sentence under the title: the title alone does not say what it does.
             BasicText(
                 f.detail,
                 style = text(TypeScale.body, Palette.inkSec).copy(textAlign = TextAlign.Center),

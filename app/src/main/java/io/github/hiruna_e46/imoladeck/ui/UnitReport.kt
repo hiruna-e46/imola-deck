@@ -50,8 +50,8 @@ private const val FORM_ADDRESS = "github.com/hiruna-e46/imola-deck â€º Issues â€
  * address, no My car text or photo. Model, firmware and CAN box are the same on every unit of that
  * make and firmware; they still pass through [Redact.text] in case a firmware puts an address in them.
  *
- * Drawn over the whole screen by MainActivity, like This unit. It closes like the other sheets: tap
- * its title or outside it, or press Back.
+ * Drawn by MainActivity over the whole screen under the menu bar, like This unit. It closes like the
+ * other sheets: tap its title or outside it, or press Back.
  */
 @Composable
 fun UnitReportSheet() {

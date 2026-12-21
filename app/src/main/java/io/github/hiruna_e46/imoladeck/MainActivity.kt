@@ -168,8 +168,6 @@ class MainActivity : ComponentActivity() {
         state.screen = homeOrSetup()
         openAsked(intent)
         setContent {
-            // Still to do (audit Q18): move these effects into LauncherEffects() and the overlays below
-            // into Overlays(), so a message or an app tap doesn't run this whole root again.
             LaunchedEffect(Typing.active) { applyBars(Typing.active) }
             LaunchedEffect(state.screen) {
                 HealthLog.add("SCREEN", state.screen.name.lowercase())

@@ -85,7 +85,7 @@ object Glyphs {
     const val EYE_OFF = "$EYE M4 4l16 16"
 
     /**
-     * The glyphs a key (FlatKey, SecondaryButton, PrimaryButton) draws filled rather than stroked.
+     * The glyphs FlatKey and SecondaryButton draw filled rather than stroked.
      * Only STOP: NEXT stays an outline on keys such as Skip set-up and Run test; the media keys fill
      * PREV, PLAY, PAUSE and NEXT themselves.
      */

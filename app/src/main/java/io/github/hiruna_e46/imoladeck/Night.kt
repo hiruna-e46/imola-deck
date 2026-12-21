@@ -77,7 +77,7 @@ object Night {
 /**
  * Keeps [Night] current for the whole process. The launcher, the menu bar and its Quick controls
  * all read Night.on, and the bar has to turn to its night inks at sunset even while the launcher is
- * hidden behind another app or was never opened (audit Q16). [Boot.init] starts it, whichever of
+ * hidden behind another app or was never opened. [Boot.init] starts it, whichever of
  * them starts first; from then on it looks again every 30 s on the main thread, for as long as the
  * process lives.
  */
