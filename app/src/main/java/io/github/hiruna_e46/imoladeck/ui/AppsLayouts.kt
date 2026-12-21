@@ -1,13 +1,9 @@
 package io.github.hiruna_e46.imoladeck.ui
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,7 +27,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,8 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -54,7 +47,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -66,20 +58,23 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.hiruna_e46.imoladeck.AppEdits
 import io.github.hiruna_e46.imoladeck.AppEntry
 import io.github.hiruna_e46.imoladeck.Night
+import io.github.hiruna_e46.imoladeck.ui.theme.AccentFill
+import io.github.hiruna_e46.imoladeck.ui.theme.AccentPalette
+import io.github.hiruna_e46.imoladeck.ui.theme.Alphas
+import io.github.hiruna_e46.imoladeck.ui.theme.Dims
+import io.github.hiruna_e46.imoladeck.ui.theme.Durations
+import io.github.hiruna_e46.imoladeck.ui.theme.Easings
+import io.github.hiruna_e46.imoladeck.ui.theme.Palette
+import io.github.hiruna_e46.imoladeck.ui.theme.TypeScale
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /** The three ways All apps can show the apps. List is the default. */
 enum class AppsLayout(val key: String, val label: String) {
@@ -96,10 +91,17 @@ enum class AppsLayout(val key: String, val label: String) {
 // ---------------------------------------------------------------------------------------------
 // The layout thumbnails, shown in Settings › Apps.
 
-/** The three layout pictures in a row: List, Cards, Grid. The current one is ringed and ticked. */
+/** The pictures are drawn on a 132 x 88 grid of their own, scaled to the size they are shown at. */
+private const val THUMB_W = 132f
+private const val THUMB_H = 88f
+
+/**
+ * The three layout pictures in a row: List, Cards, Grid. The current one is ringed and ticked.
+ * Settings passes [Dims.sizeLayoutThumbW] x [Dims.sizeLayoutThumbH].
+ */
 @Composable
-fun LayoutThumbs(selected: AppsLayout, w: Dp = 132.dp, h: Dp = 88.dp, onPick: (AppsLayout) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+fun LayoutThumbs(selected: AppsLayout, w: Dp, h: Dp, onPick: (AppsLayout) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Dims.space22)) {
         AppsLayout.values().forEach { l -> LayoutThumb(l, l == selected, w, h) { onPick(l) } }
     }
 }
@@ -113,39 +115,36 @@ private fun LayoutThumb(layout: AppsLayout, on: Boolean, w: Dp, h: Dp, onClick: 
     Column(
         Modifier.tap(if (on) "${layout.label}, selected" else layout.label, role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Dims.space10),
     ) {
         Box(
             Modifier
                 .size(w, h)
                 .drawWithCache {
-                    val sx = size.width / 132f
-                    val sy = size.height / 88f
-                    val red = accent.mix(Color.Black, if (night) 0.35f else 0.2f)
-                    val g = Color.White.copy(alpha = if (night) 0.10f else 0.16f)
-                    val gs = Color.White.copy(alpha = if (night) 0.18f else 0.28f)
-                    val bg = if (night) {
-                        Brush.verticalGradient(listOf(Color(0xFF141518), Color(0xFF0A0B0D)))
-                    } else {
-                        Brush.verticalGradient(listOf(Color(0xFF1D1F23), Color(0xFF0E0F11)))
-                    }
-                    val r6 = CornerRadius(6.dp.toPx())
-                    val r2 = CornerRadius(2.dp.toPx())
-                    val ringColor = if (on) Ink.strong else Color(0xFF6E737B)
+                    val sx = size.width / THUMB_W
+                    val sy = size.height / THUMB_H
+                    val red = AccentPalette.layoutThumbsAccent(accent, night)
+                    val redTop = AccentPalette.layoutThumbsAccentLit(accent, night)
+                    val g = Palette.thumbCell
+                    val gs = Palette.thumbCellTop
+                    val bg = Brush.verticalGradient(listOf(Palette.surfaceThumbTop, Palette.surfaceThumbBottom))
+                    val r6 = CornerRadius(Dims.radius6.toPx())
+                    val r2 = CornerRadius(Dims.radius2.toPx())
+                    val ringColor = if (on) Palette.inkStrong else Palette.appfaceRim
                     fun DrawScope.cell(x: Float, y: Float, cw: Float, ch: Float, c: Color) =
                         drawRoundRect(c, Offset(x * sx, y * sy), Size(cw * sx, ch * sy), r2)
                     val knob = Brush.radialGradient(
-                        listOf(Color(0xFF6A6F77), Color(0xFF1A1C20)),
+                        listOf(Palette.surfaceThumbKnob, Palette.buttonRaisedBottom),
                         center = Offset(20f * sx, 39f * sy),
                         radius = 15f * sx,
                     )
                     onDrawBehind {
                         if (on) {
-                            val o = 6.dp.toPx()
+                            val o = Dims.space6.toPx()
                             drawRoundRect(ringColor, Offset(-o, -o), Size(size.width + o * 2, size.height + o * 2), CornerRadius(r6.x + o))
-                            val i = 3.dp.toPx()
+                            val i = Dims.space3.toPx()
                             drawRoundRect(
-                                Color(0xFF08090B),
+                                Palette.swatchGap,
                                 Offset(-i, -i),
                                 Size(size.width + i * 2, size.height + i * 2),
                                 CornerRadius(r6.x + i),
@@ -161,7 +160,7 @@ private fun LayoutThumb(layout: AppsLayout, on: Boolean, w: Dp, h: Dp, onClick: 
                                 for (k in 0 until 4) {
                                     val x = 10f + k * (cw + 5f)
                                     cell(x, 10f, cw, 40f, if (k == 0) red else g)
-                                    cell(x, 10f, cw, 5f, if (k == 0) red.mix(Color.White, 0.2f) else gs)
+                                    cell(x, 10f, cw, 5f, if (k == 0) redTop else gs)
                                 }
                                 val sw = (112f - 20f) / 5f
                                 for (k in 0 until 5) cell(10f + k * (sw + 5f), 56f, sw, 20f, g)
@@ -171,28 +170,17 @@ private fun LayoutThumb(layout: AppsLayout, on: Boolean, w: Dp, h: Dp, onClick: 
                                 val cw = (108f - 15f) / 4f
                                 val ch = (68f - 5f) / 2f
                                 for (k in 0 until 8) {
-                                    cell(
-                                        12f + (k % 4) * (cw + 5f),
-                                        10f + (k / 4) * (ch + 5f),
-                                        cw,
-                                        ch,
-                                        if (k ==
-                                            0
-                                        ) {
-                                            red
-                                        } else {
-                                            g
-                                        },
-                                    )
+                                    val c = if (k == 0) red else g
+                                    cell(12f + (k % 4) * (cw + 5f), 10f + (k / 4) * (ch + 5f), cw, ch, c)
                                 }
                             }
 
                             AppsLayout.LIST -> scale(if (dialRight) -1f else 1f, 1f) {
-                                drawCircle(Color(0xFFA9AFB8), radius = 17f * sx, center = Offset(24f * sx, 43f * sy))
+                                drawCircle(Palette.surfaceThumbKnobRim, radius = 17f * sx, center = Offset(24f * sx, 43f * sy))
                                 drawCircle(knob, radius = 15f * sx, center = Offset(24f * sx, 43f * sy))
                                 listOf(6f, 2f, 0f, 2f, 6f).forEachIndexed { k, o ->
                                     val x = 48f + o
-                                    cell(x, 9f + k * 15f, 132f - 9f - x, 11f, if (k == 0) red else g)
+                                    cell(x, 9f + k * 15f, THUMB_W - 9f - x, 11f, if (k == 0) red else g)
                                 }
                             }
                         }
@@ -203,16 +191,17 @@ private fun LayoutThumb(layout: AppsLayout, on: Boolean, w: Dp, h: Dp, onClick: 
                 Box(
                     Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 8.dp, y = (-8).dp)
-                        .size(28.dp)
-                        .background(Ink.strong, CircleShape),
+                        .offset(x = Dims.space8, y = -Dims.space8)
+                        .size(Dims.sizeLayoutThumbBadge)
+                        .background(Palette.inkStrong, CircleShape),
                     contentAlignment = Alignment.Center,
-                ) { Glyph(Glyphs.CHECK, 18.dp, Color(0xFF101114), stroke = 3f) }
+                ) { Glyph(Glyphs.CHECK, Dims.space18, Palette.inkOnLightBadge, stroke = 3f) }
             }
         }
         BasicText(
             layout.label,
-            style = ts(18, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) Ink.strong else Ink.sec),
+            style = text(TypeScale.body, if (on) Palette.inkStrong else Palette.inkSec, if (on) FontWeight.SemiBold else FontWeight.Normal),
+            maxLines = 1,
         )
     }
 }
@@ -221,14 +210,16 @@ private fun LayoutThumb(layout: AppsLayout, on: Boolean, w: Dp, h: Dp, onClick: 
 // List (the default): a list on a gentle arc beside a chrome dial, like iDrive's menus. The dial is
 // the Home button, so it sits on the driver's side: at the right edge for right-hand drive, with the
 // rows keeping their icon and name on the left and bending round it at their right end. Left-hand
-// drive is the mirror: dial on the left, rows bending at their left end.
+// drive is the mirror: dial on the left, rows bending at their left end. "Most used" heads the
+// five, "All apps" heads every app A to Z (the five included).
 
+/** The radius of the arc the rows' ends follow (geometry of the List, no token). */
 private val ARC_R = 900.dp
 
 /**
  * How far a row's end stands back from the dial: the ends follow an arc of radius [r], so the row
  * level with the dial reaches closest to it. Read in draw and layer blocks only, so scrolling never
- * recomposes.
+ * recomposes. [key] is the row's key in the list.
  */
 private fun LazyListState.arcShift(key: Any, cy: Float, r: Float): Float {
     val info = layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return 0f
@@ -241,8 +232,8 @@ private fun LazyListState.arcShift(key: Any, cy: Float, r: Float): Float {
  * tokens Long2 (500 ms) and Long1 (450 ms). They were 1100 and 1000 ms, at or past Material's
  * longest token (ExtraLong4, 1000 ms), and felt too slow on the unit (20 Dec 2026).
  */
-private const val ENTER_MS = 500
-private const val EXIT_MS = 450
+private const val ENTER_MS = Durations.durationLongEnter
+private const val EXIT_MS = Durations.durationLongExit
 
 /**
  * How far the exit has run back (1 = settled, 0 = on Home) when Home becomes the screen and starts
@@ -251,10 +242,22 @@ private const val EXIT_MS = 450
 private const val HOME_AT = 0.6f
 
 /** The dial and Home's All apps ring, in dp: ring diameters and symbol sizes. */
-private const val DIAL = 128f
+private val DIAL = Dims.sizeRingDial.value
+
+/** The grid symbol on the dial (Home's ring shows it at [HOME_RING_GLYPH]); the Home symbol is [Dims.ringGlyphDial]. */
 private const val DIAL_GLYPH = 44f
-private const val HOME_RING = 104f
-private const val HOME_RING_GLYPH = 40f
+private val HOME_RING = Dims.sizeRingTile.value
+private val HOME_RING_GLYPH = Dims.ringGlyphTile.value
+
+/** The dial's scale around it, drawn on a 200-wide column for a dial on the left (geometry, no token). */
+private val SCALE_FADE_HALF = 94.dp
+private val SCALE_ARC_R = 82.dp
+private val SCALE_TICK_IN = 92.dp
+private val SCALE_TICK_OUT = 98.dp
+
+/** How far the scale's red mark sweeps, in degrees, and its own length. */
+private const val SCALE_SWEEP = 140f
+private const val SCALE_MARK = 22f
 
 /** How far the dial has travelled from Home's ring (0) to its place in the List (1). */
 private fun dialTravel(t: Float): Float = part(t, 0f, 0.55f)
@@ -263,26 +266,24 @@ private fun dialTravel(t: Float): Float = part(t, 0f, 0.55f)
 private fun dialScale(d: Float): Float = HOME_RING / DIAL + (1f - HOME_RING / DIAL) * d
 
 /** Eases 0..1 slices of the List's entrance: [from] to [from]+[len] of the whole move. */
-private fun part(t: Float, from: Float, len: Float): Float = FastOutSlowInEasing.transform(((t - from) / len).coerceIn(0f, 1f))
+private fun part(t: Float, from: Float, len: Float): Float = Easings.easingEnter.transform(((t - from) / len).coerceIn(0f, 1f))
 
 /** The List's own header: time and date on one side, the title on the other. The dial below is Home. */
 @Composable
-fun ListHeader(end: @Composable () -> Unit) {
+fun ListHeader() {
     val p = LocalPrefs.current
     val st = LocalLauncher.current
-    // The title and the Edit key next to it fade in with the List's entrance.
+    // The title fades in with the List's entrance.
     val title: @Composable () -> Unit = {
-        Row(
-            Modifier.graphicsLayer { alpha = part(st.listMotion, 0.35f, 0.3f) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (p.driverRight) end()
-            BasicText(if (st.editingApps) "Edit All apps" else "All apps", style = ts(30, FontWeight.Medium, Ink.text), maxLines = 1)
-            if (!p.driverRight) end()
-        }
+        BasicText(
+            "All apps",
+            style = text(TypeScale.titleL, Palette.inkText),
+            modifier = Modifier.graphicsLayer { alpha = part(st.listMotion, 0.35f, 0.3f) },
+            maxLines = 1,
+        )
     }
     val clock: @Composable () -> Unit = { if (p.clockInBar) ClockAndDate(p.clock24) }
-    Row(Modifier.fillMaxWidth().height(84.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(Dims.sizeStrip), verticalAlignment = Alignment.CenterVertically) {
         if (p.driverRight) {
             clock()
             Spacer(Modifier.weight(1f))
@@ -295,8 +296,19 @@ fun ListHeader(end: @Composable () -> Unit) {
     }
 }
 
+/**
+ * Keys of the List's items. The five most used are also in the A to Z list, and a lazy list needs
+ * every key once (a repeated key crashes it), so each group has its own prefix.
+ */
+private const val KEY_MOST = "h:most"
+private const val KEY_AZ = "h:az"
+
+private fun topKey(app: AppEntry) = "top:${app.key}"
+
+private fun azKey(app: AppEntry) = "az:${app.key}"
+
 @Composable
-internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: Modifier, marks: RowMarks) {
+internal fun AppsList(top: List<AppEntry>, az: List<AppEntry>, open: OpenApp, modifier: Modifier) {
     val state = rememberLazyListState()
     BenchScroll(state)
     val st = LocalLauncher.current
@@ -333,10 +345,8 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
     // every part is a share of that, so changing the two times keeps the choreography.
     LaunchedEffect(st.screen) {
         if (st.screen == Screen.APPS && st.listMorph && st.listMotion < 1f) {
-            animate(st.listMotion, 1f, animationSpec = tween(((1f - st.listMotion) * ENTER_MS).toInt(), easing = LinearEasing)) { v, _ ->
-                st.listMotion =
-                    v
-            }
+            val spec = tween<Float>(((1f - st.listMotion) * ENTER_MS).toInt(), easing = Easings.easingLinear)
+            animate(st.listMotion, 1f, animationSpec = spec) { v, _ -> st.listMotion = v }
             st.listMorph = false
         } else if (st.screen == Screen.APPS) {
             st.listMotion = 1f
@@ -356,7 +366,7 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
                 st.screen = Screen.HOME
             }
         }
-        animate(st.listMotion, 0f, animationSpec = tween((st.listMotion * EXIT_MS).toInt(), easing = LinearEasing)) { v, _ ->
+        animate(st.listMotion, 0f, animationSpec = tween((st.listMotion * EXIT_MS).toInt(), easing = Easings.easingLinear)) { v, _ ->
             st.listMotion = v
             if (v <= HOME_AT) toHome()
         }
@@ -371,7 +381,7 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
 
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
-        val listTop = 4.dp
+        val listTop = Dims.space4
         val cyDp = maxHeight / 2
         val cy = with(density) { (cyDp - listTop).toPx() }
         val r = with(density) { ARC_R.toPx() }
@@ -380,70 +390,63 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
 
         // The scale around the dial: a faint arc with ticks every 10° and a short red mark. It is
         // drawn for a dial on the left and flipped for one on the right, so it always faces the list.
-        Canvas(
-            Modifier.align(dialSide).width(200.dp).fillMaxHeight().graphicsLayer {
-                alpha = part(st.listMotion, 0.35f, 0.3f)
-                if (dialRight) scaleX = -1f
-            },
-        ) {
-            val scrolled = scrolledState.value
-            val c = Offset(100.dp.toPx(), cyDp.toPx())
-            val fade = Brush.verticalGradient(
-                0f to Color(0xFFC9CED6).copy(alpha = 0f),
-                0.3f to Color(0xFFC9CED6).copy(alpha = if (night) 0.18f else 0.28f),
-                0.7f to Color(0xFFC9CED6).copy(alpha = if (night) 0.18f else 0.28f),
-                1f to Color(0xFFC9CED6).copy(alpha = 0f),
-                startY = c.y - 94.dp.toPx(),
-                endY = c.y + 94.dp.toPx(),
-            )
-            val r82 = 82.dp.toPx()
-            val thin = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round)
-            drawArc(fade, -75f, 150f, false, Offset(c.x - r82, c.y - r82), Size(r82 * 2, r82 * 2), style = thin)
-            val r0 = 92.dp.toPx()
-            val r1 = 98.dp.toPx()
-            for (deg in -70..70 step 10) {
-                val a = Math.toRadians(deg.toDouble())
-                val cx = cos(a).toFloat()
-                val sy = sin(a).toFloat()
-                drawLine(
-                    fade,
-                    Offset(c.x + cx * r0, c.y + sy * r0),
-                    Offset(c.x + cx * r1, c.y + sy * r1),
-                    1.5.dp.toPx(),
-                    cap = StrokeCap.Round,
-                )
-            }
-            val mark = if (night) accent.mix(Color.Black, 0.25f) else accent
-            // The red mark travels round the scale as the list scrolls: top at the start, bottom at the end.
-            val from = -70f + scrolled * (140f - 22f)
-            if (!night) {
-                drawArc(
-                    accent.copy(alpha = 0.25f),
-                    from,
-                    22f,
-                    false,
-                    Offset(c.x - r82, c.y - r82),
-                    Size(r82 * 2, r82 * 2),
-                    style = Stroke(6.dp.toPx(), cap = StrokeCap.Round),
-                )
-            }
-            drawArc(
-                mark,
-                from,
-                22f,
-                false,
-                Offset(c.x - r82, c.y - r82),
-                Size(r82 * 2, r82 * 2),
-                style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round),
-            )
-        }
+        // Everything but the mark's place is built once (per size, night and accent): scrolling only
+        // redraws.
+        Spacer(
+            Modifier
+                .align(dialSide)
+                .width(Dims.listDialColumnW)
+                .fillMaxHeight()
+                .graphicsLayer {
+                    alpha = part(st.listMotion, 0.35f, 0.3f)
+                    if (dialRight) scaleX = -1f
+                }
+                .drawWithCache {
+                    val c = Offset((Dims.listDialColumnW / 2).toPx(), cyDp.toPx())
+                    val tick = Palette.scaleTick
+                    val fade = Brush.verticalGradient(
+                        0f to tick.copy(alpha = 0f),
+                        0.3f to tick,
+                        0.7f to tick,
+                        1f to tick.copy(alpha = 0f),
+                        startY = c.y - SCALE_FADE_HALF.toPx(),
+                        endY = c.y + SCALE_FADE_HALF.toPx(),
+                    )
+                    val r82 = SCALE_ARC_R.toPx()
+                    val arcTopLeft = Offset(c.x - r82, c.y - r82)
+                    val arcSize = Size(r82 * 2, r82 * 2)
+                    val lineW = Dims.ringGlyphStroke.toPx()
+                    val thin = Stroke(lineW, cap = StrokeCap.Round)
+                    val r0 = SCALE_TICK_IN.toPx()
+                    val r1 = SCALE_TICK_OUT.toPx()
+                    val ticks = (-70..70 step 10).map { deg ->
+                        val a = Math.toRadians(deg.toDouble())
+                        val cx = cos(a).toFloat()
+                        val sy = sin(a).toFloat()
+                        Offset(c.x + cx * r0, c.y + sy * r0) to Offset(c.x + cx * r1, c.y + sy * r1)
+                    }
+                    val mark = AccentPalette.accentLit(accent, night)
+                    val glow = accent.copy(alpha = Alphas.listDialMarkGlowOpacity)
+                    val glowStroke = Stroke(Dims.space6.toPx(), cap = StrokeCap.Round)
+                    val markStroke = Stroke(Dims.ringSweepStroke.toPx(), cap = StrokeCap.Round)
+                    onDrawBehind {
+                        drawArc(fade, -75f, 150f, false, arcTopLeft, arcSize, style = thin)
+                        for ((a, b) in ticks) drawLine(fade, a, b, lineW, cap = StrokeCap.Round)
+                        // The red mark travels round the scale as the list scrolls: top at the start, bottom at the end.
+                        val from = -SCALE_SWEEP / 2 + scrolledState.value * (SCALE_SWEEP - SCALE_MARK)
+                        // A soft glow under the mark by day; none at night.
+                        if (!night) drawArc(glow, from, SCALE_MARK, false, arcTopLeft, arcSize, style = glowStroke)
+                        drawArc(mark, from, SCALE_MARK, false, arcTopLeft, arcSize, style = markStroke)
+                    }
+                },
+        )
 
         // The dial: the Home button. It starts where Home's All apps ring was and glides into place.
         Box(
             Modifier
                 .align(dialSide)
-                .width(200.dp)
-                .offset(y = cyDp - 64.dp)
+                .width(Dims.listDialColumnW)
+                .offset(y = cyDp - Dims.sizeRingDial / 2)
                 // Only while All apps is on screen: a hidden page is parked off screen, and its position
                 // then would send the dial to the wrong place.
                 .onGloballyPositioned { if (st.screen == Screen.APPS) dialCentre = it.boundsInRoot().center }
@@ -452,7 +455,8 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
                     val from = st.ringOnHome
                     val to = dialCentre
                     // Move only while the List is showing or playing its exit. A hidden dial that moved
-                    // would sit, invisible, over Home's All apps ring and take its taps.
+                    // would sit, invisible, over Home's All apps ring and take its taps. (This is the
+                    // dial's flight, nothing to do with the car moving.)
                     val moving = st.screen == Screen.APPS || st.closingList
                     if (moving && from != null && to != null && d < 1f) {
                         translationX = (from.x - to.x) * (1f - d)
@@ -475,7 +479,7 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
                 },
             contentAlignment = Alignment.TopCenter,
         ) {
-            Box(Modifier.size(128.dp).tap("Home") { if (st.screen == Screen.APPS) st.goHome(listLayout = true) }) {
+            Box(Modifier.size(Dims.sizeRingDial).tap("Home") { if (st.screen == Screen.APPS) st.goHome(listLayout = true) }) {
                 val gridAlpha = { 1f - part(st.listMotion, 0.15f, 0.3f) }
                 // On Home's ring the dial must look exactly like the ring it replaces: same bezel and
                 // stroke widths, same arc inset and a 40 dp symbol, not a 128 dp dial scaled down.
@@ -486,7 +490,7 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
                     scaleY = g
                 }
                 ChromeRingBox(
-                    DIAL.dp,
+                    Dims.sizeRingDial,
                     lit = true,
                     litLevel = { part(st.listMotion, 0.2f, 0.35f) },
                     inverseScale = { 1f / dialScale(dialTravel(st.listMotion)) },
@@ -494,8 +498,8 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
                     Glyph(
                         Glyphs.APPS,
                         DIAL_GLYPH.dp,
-                        Ink.bright,
-                        stroke = 1.5f,
+                        Palette.inkBright,
+                        stroke = Dims.ringGlyphStroke.value,
                         modifier = Modifier.graphicsLayer {
                             glyphScale()
                             alpha = gridAlpha()
@@ -503,8 +507,8 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
                     )
                     Glyph(
                         Glyphs.HOME,
-                        46.dp,
-                        Ink.bright,
+                        Dims.ringGlyphDial,
+                        Palette.inkBright,
                         fill = true,
                         modifier = Modifier.graphicsLayer {
                             glyphScale()
@@ -519,22 +523,47 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
             state = state,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = if (dialRight) 14.dp else 236.dp, end = if (dialRight) 236.dp else 14.dp, top = listTop)
-                // The list fades out at the bottom, as it scrolls under the edge of the screen.
+                .padding(
+                    start = if (dialRight) Dims.space14 else Dims.space236,
+                    end = if (dialRight) Dims.space236 else Dims.space14,
+                    top = listTop,
+                )
+                // The list fades out at the bottom, as it scrolls under the edge of the screen. The mask
+                // is built once per size.
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        Brush.verticalGradient(0.86f to Color.Black, 1f to Color.Transparent),
-                        blendMode = BlendMode.DstIn,
-                    )
+                .drawWithCache {
+                    val mask = Brush.verticalGradient(0.86f to Palette.listDialMask, 1f to Color.Transparent)
+                    onDrawWithContent {
+                        drawContent()
+                        drawRect(mask, blendMode = BlendMode.DstIn)
+                    }
                 },
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(bottom = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(Dims.space10),
+            contentPadding = PaddingValues(bottom = Dims.space40),
         ) {
-            // No app opens from a row that is leaving with the exit.
-            itemsIndexed(apps, key = { _, a -> a.key }) { i, app ->
-                ListRow(app, state, cy, r, i, dialRight, marks) { if (!st.closingList) open(app) }
+            // Each item's place in the list, headings included, for the rows' entrance.
+            val azFrom = if (top.isEmpty()) 1 else top.size + 2
+            if (top.isNotEmpty()) {
+                item(key = KEY_MOST) {
+                    ListHeading("Most used", "your 5 most opened", KEY_MOST, state, cy, r, 0, dialRight)
+                }
+                itemsIndexed(top, key = { _, a -> topKey(a) }) { i, app ->
+                    val key = topKey(app)
+                    // The phone app keeps its accent row wherever it ranks among the five.
+                    ListRow(app, key, phone = app.role == "carplay", state, cy, r, 1 + i, dialRight) {
+                        // No app opens from a row that is leaving with the exit.
+                        if (!st.closingList) open(app, key)
+                    }
+                }
+            }
+            item(key = KEY_AZ) {
+                ListHeading("All apps", "A to Z", KEY_AZ, state, cy, r, azFrom - 1, dialRight)
+            }
+            itemsIndexed(az, key = { _, a -> azKey(a) }) { i, app ->
+                val key = azKey(app)
+                ListRow(app, key, phone = false, state, cy, r, azFrom + i, dialRight) {
+                    if (!st.closingList) open(app, key)
+                }
             }
         }
 
@@ -544,7 +573,7 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
                 Modifier
                     .align(if (dialRight) Alignment.TopStart else Alignment.TopEnd)
                     .padding(top = listTop)
-                    .width(3.dp)
+                    .width(Dims.listDialTrackW)
                     .fillMaxHeight()
                     .drawBehind {
                         val info = state.layoutInfo
@@ -555,20 +584,13 @@ internal fun AppsList(apps: List<AppEntry>, open: (AppEntry) -> Unit, modifier: 
                         val frac = (shown.toFloat() / total).coerceIn(0.15f, 1f)
                         val y = (first / total).coerceIn(0f, 1f - frac) * size.height
                         val cr = CornerRadius(size.width / 2)
-                        drawRoundRect(Color.White.copy(alpha = 0.08f), cornerRadius = cr)
-                        drawRoundRect(
-                            Color.White.copy(alpha = if (night) 0.22f else 0.35f),
-                            Offset(0f, y),
-                            Size(size.width, size.height * frac),
-                            cr,
-                        )
+                        drawRoundRect(Palette.scrollTrack, cornerRadius = cr)
+                        drawRoundRect(Palette.scrollThumb, Offset(0f, y), Size(size.width, size.height * frac), cr)
                     },
             )
         }
     }
 }
-
-private val ROW_RADIUS = 8.dp
 
 /**
  * A row's share of the List's entrance (ENTER_MS, 500 ms): the first row starts about 115 ms in, the
@@ -576,60 +598,92 @@ private val ROW_RADIUS = 8.dp
  */
 private fun rowEntrance(t: Float, index: Int): Float = part(t, 0.227f + index.coerceIn(0, 6) * 0.0545f, 0.409f)
 
+/**
+ * The slide of the List's entrance and exit for the item at [index], from beyond the edge away from
+ * the dial. Counted from the first item on screen, so a list left scrolled still comes in one by one.
+ */
+private fun GraphicsLayerScope.entranceSlide(st: LauncherState, state: LazyListState, index: Int, dialRight: Boolean) {
+    val e = rowEntrance(st.listMotion, index - state.firstVisibleItemIndex)
+    if (e < 1f) translationX = (1f - e) * size.width * 1.06f * (if (dialRight) -1f else 1f)
+}
+
+/**
+ * "Most used" / "All apps" over their rows, in line with the rows' faces: inset like the faces, and
+ * following the arc when the dial is on the left. Slides in and out with the rows.
+ */
 @Composable
-private fun ListRow(
-    app: AppEntry,
+private fun ListHeading(
+    title: String,
+    note: String,
+    key: String,
     state: LazyListState,
     cy: Float,
     r: Float,
     index: Int,
     dialRight: Boolean,
-    marks: RowMarks,
+) {
+    val st = LocalLauncher.current
+    SectionHeading(
+        title,
+        Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                entranceSlide(st, state, index, dialRight)
+                if (!dialRight) translationX += state.arcShift(key, cy, r)
+            }
+            .padding(start = Dims.space18),
+        note = note,
+    )
+}
+
+// TODO(WP4): needs a token (plan 1.7, ListRow dark label width 300) in tokens.json, then regenerate.
+
+/** The phone row's label only reads in its dark ink on the solid part of the row: it stops before the fade. */
+private val PHONE_DARK_LABEL_MAX_W = 300.dp
+
+@Composable
+private fun ListRow(
+    app: AppEntry,
+    key: String,
+    phone: Boolean,
+    state: LazyListState,
+    cy: Float,
+    r: Float,
+    index: Int,
+    dialRight: Boolean,
     onClick: () -> Unit,
 ) {
     val p = LocalPrefs.current
     val st = LocalLauncher.current
     val accent = p.accent
     val night = Night.on
-    val first = app.role == "carplay"
-    val key = app.key
-    val editing = st.editingApps
-    val hidden = key in marks.hidden
     Row(
         Modifier
             .fillMaxWidth()
-            .height(96.dp)
-            .graphicsLayer {
-                // Rows come in solid from beyond the edge away from the dial: nothing see-through
-                // for the unit's graphics chip to blend while they move.
-                // Counted from the first row on screen, so a list left scrolled still comes in row by row.
-                val e = rowEntrance(st.listMotion, index - state.firstVisibleItemIndex)
-                if (e < 1f) translationX = (1f - e) * size.width * 1.06f * (if (dialRight) -1f else 1f)
-            }
+            .height(Dims.sizeRowList)
+            // Rows come in solid: nothing see-through for the unit's graphics chip to blend while they move.
+            .graphicsLayer { entranceSlide(st, state, index, dialRight) }
             .drawWithCache {
                 val end = size.width
-                val fill = if (first) {
+                val fill = if (phone) {
+                    val mid = AccentPalette.accentRowMid(accent, night)
                     Brush.horizontalGradient(
-                        0f to AccentFill.listRowStart(accent, night),
-                        AccentFill.LIST_ROW_MID to AccentFill.listRowMid(accent, night),
-                        1f to accent.mix(Color.Black, 0.6f).copy(alpha = 0f),
+                        0f to AccentPalette.accentRowStart(accent, night),
+                        AccentFill.LIST_ROW_MID to mid,
+                        1f to mid.copy(alpha = 0f),
                         endX = end,
                     )
                 } else {
                     Brush.horizontalGradient(
-                        0f to Color(if (night) 0xFF1E2024 else 0xFF2E3136),
-                        0.55f to Color(if (night) 0xFF141518 else 0xFF1E2024),
-                        1f to Color(0x001E2024),
+                        0f to Palette.rowNeutralStart,
+                        0.55f to Palette.rowNeutralMid,
+                        1f to Palette.rowNeutralEnd,
                         endX = end,
                     )
                 }
-                val edgeColor = if (first) {
-                    accent.mix(Color.White, if (night) 0.10f else 0.35f)
-                } else {
-                    Color.White.copy(alpha = if (night) 0.06f else 0.10f)
-                }
+                val edgeColor = if (phone) AccentPalette.accentEdge(accent, night) else Palette.rowEdge
                 val edge = Brush.horizontalGradient(0f to edgeColor, 0.6f to edgeColor, 1f to edgeColor.copy(alpha = 0f), endX = end)
-                val cr = CornerRadius((ROW_RADIUS).toPx())
+                val cr = CornerRadius(Dims.radius8.toPx())
                 onDrawBehind {
                     val o = state.arcShift(key, cy, r)
                     // Dial on the right: the row starts at the left edge and stops short of the dial.
@@ -640,79 +694,77 @@ private fun ListRow(
                     }
                 }
             }
-            // While editing, a row opens nothing: only its keys do something.
-            .then(if (editing) Modifier else Modifier.tap(app.label, onClick = onClick))
-            .padding(end = if (editing) 8.dp else 26.dp),
+            .tap(app.label, onClick = onClick)
+            .padding(end = Dims.space26),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(Dims.space16),
     ) {
         Row(
             Modifier
                 .weight(1f)
                 // The icon and name follow the row's left end, which only moves when the dial is on the left.
-                .graphicsLayer {
-                    if (!dialRight) translationX = state.arcShift(key, cy, r)
-                    // A hidden app stays in the editor, dimmed, so it can be brought back there.
-                    if (hidden) alpha = 0.45f
-                }
-                .padding(start = 18.dp, end = 28.dp),
+                .graphicsLayer { if (!dialRight) translationX = state.arcShift(key, cy, r) }
+                .padding(start = Dims.space18, end = Dims.space28),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(22.dp),
+            horizontalArrangement = Arrangement.spacedBy(Dims.space22),
         ) {
-            AppFace(app, 64.dp)
-            val ink = if (first) AccentFill.listRowInk(accent, night) else Ink.text
+            AppFace(app, Dims.sizeAppface)
+            val ink = if (phone) AccentFill.listRowInk(accent, night) else Palette.inkText
             BasicText(
                 app.label,
-                style = ts(28, FontWeight.Medium, ink),
-                // A dark label only reads on the solid part of the row, so it stops before the fade.
-                modifier = if (ink == InkDark) Modifier.widthIn(max = 300.dp) else Modifier,
+                style = text(TypeScale.title, ink),
+                modifier = if (ink == Palette.inkDark) Modifier.widthIn(max = PHONE_DARK_LABEL_MAX_W) else Modifier,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
         // The end of the row follows its right end, which only moves when the dial is on the right:
-        // the edit keys while editing, "Opening…" while the app comes up, otherwise the arrow.
-        Row(
+        // "Opening…" while the app comes up, otherwise the arrow.
+        Box(
             Modifier.graphicsLayer { if (dialRight) translationX = -state.arcShift(key, cy, r) },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            when {
-                editing -> EditKeys(app, pinned = key in marks.pins, hidden = hidden, pinsFull = marks.pins.size >= AppEdits.MAX_PINS)
-
-                st.showsOpening(key) -> OpeningMark()
-
-                else -> {
-                    if (key in marks.pins) Glyph(Glyphs.PIN, 22.dp, Ink.muted.copy(alpha = 0.55f), stroke = 1.9f)
-                    Glyph(Glyphs.CHEVRON, 26.dp, Ink.muted.copy(alpha = 0.8f), stroke = 2f)
-                }
+            if (st.showsOpening(key)) {
+                OpeningIndicator()
+            } else {
+                Glyph(Glyphs.CHEVRON, Dims.listRowChevron, Palette.inkMuted.copy(alpha = Alphas.listRowChevronOpacity), stroke = 2f)
             }
         }
     }
 }
 
 // ---------------------------------------------------------------------------------------------
-// Cards: tall cards for the driving apps; small cards for the rest in a sideways row below.
+// Cards: the five most used as tall cards; every other app, A to Z, as small cards in a sideways
+// row below.
+
+/** Cards geometry, no token: the tall row's height when there is no small row, the small row's height and a small card's width. */
+private val CARDS_TALL_H = 256.dp
+private val CARDS_MINI_ROW_H = 158.dp
+private val CARDS_MINI_W = 205.dp
+
+/** An app's own icon on a Cards ring, as a share of the ring's symbol size. Apps.kt decodes icons for the largest. */
+internal const val RING_ICON_SCALE = 1.15f
 
 @Composable
-internal fun AppsCards(driving: List<AppEntry>, rest: List<AppEntry>, open: (AppEntry) -> Unit, modifier: Modifier) {
+internal fun AppsCards(top: List<AppEntry>, rest: List<AppEntry>, open: OpenApp, modifier: Modifier) {
     val row = rememberLazyListState()
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (driving.isNotEmpty()) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Dims.space12)) {
+        if (top.isNotEmpty()) {
             // The tall cards take the height the small row leaves.
-            val tall = if (rest.isNotEmpty()) Modifier.weight(1f) else Modifier.height(256.dp)
-            Row(Modifier.fillMaxWidth().then(tall), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                driving.forEach { app ->
-                    val first = app.role == "carplay"
+            val tall = if (rest.isNotEmpty()) Modifier.weight(1f) else Modifier.height(CARDS_TALL_H)
+            Row(Modifier.fillMaxWidth().then(tall), horizontalArrangement = Arrangement.spacedBy(Dims.space14)) {
+                top.forEach { app ->
+                    // The phone app keeps its accent card wherever it ranks.
+                    val phone = app.role == "carplay"
                     TabbedPanel(
                         app.label,
                         app.face?.glyph ?: Glyphs.APPS,
-                        primary = first,
-                        modifier = Modifier.weight(1f).fillMaxHeight().tap(app.label) { open(app) },
+                        primary = phone,
+                        modifier = Modifier.weight(1f).fillMaxHeight().tap(app.label) { open(app, app.key) },
                         kind = TitleKind.CARD,
                     ) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            AppRing(app, 116.dp, 46.dp, lit = first)
+                            AppRing(app, Dims.sizeRingCard, Dims.ringGlyphCard, lit = phone)
                         }
                     }
                 }
@@ -721,21 +773,22 @@ internal fun AppsCards(driving: List<AppEntry>, rest: List<AppEntry>, open: (App
         if (rest.isNotEmpty()) {
             LazyRow(
                 state = row,
-                modifier = Modifier.fillMaxWidth().height(158.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.fillMaxWidth().height(CARDS_MINI_ROW_H),
+                horizontalArrangement = Arrangement.spacedBy(Dims.space14),
             ) {
+                // The five are not in this row, so each app's own key is unique here.
                 items(rest, key = { it.key }) { app ->
                     // No drop shadows here: a sideways row of them is costly to draw while it scrolls.
                     TabbedPanel(
                         app.label,
                         app.face?.glyph ?: Glyphs.APPS,
                         primary = false,
-                        modifier = Modifier.width(205.dp).fillMaxHeight().tap(app.label) { open(app) },
+                        modifier = Modifier.width(CARDS_MINI_W).fillMaxHeight().tap(app.label) { open(app, app.key) },
                         kind = TitleKind.MINI,
                         elevated = false,
                     ) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            AppRing(app, 70.dp, 28.dp, lit = false, shadow = false)
+                            AppRing(app, Dims.sizeRingMini, Dims.ringGlyphMini, lit = false, shadow = false)
                         }
                     }
                 }
@@ -754,9 +807,9 @@ private fun AppRing(app: AppEntry, dia: Dp, glyph: Dp, lit: Boolean, shadow: Boo
         ChromeRingBox(dia, lit, shadow) {
             val icon = app.icon
             if (icon != null) {
-                Image(icon, contentDescription = null, modifier = Modifier.size(glyph * 1.15f))
+                Image(icon, contentDescription = null, modifier = Modifier.size(glyph * RING_ICON_SCALE))
             } else {
-                Glyph(Glyphs.APPS, glyph, Ink.bright, stroke = 1.5f)
+                Glyph(Glyphs.APPS, glyph, Palette.inkBright, stroke = Dims.ringGlyphStroke.value)
             }
         }
     }

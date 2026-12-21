@@ -34,10 +34,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.hiruna_e46.imoladeck.AppRepo
 import io.github.hiruna_e46.imoladeck.NowPlaying
 import io.github.hiruna_e46.imoladeck.Radios
 import io.github.hiruna_e46.imoladeck.UnitData
+import io.github.hiruna_e46.imoladeck.launchApp
 import io.github.hiruna_e46.imoladeck.ui.theme.Dims
 import io.github.hiruna_e46.imoladeck.ui.theme.Palette
 import io.github.hiruna_e46.imoladeck.ui.theme.TypeScale
@@ -78,7 +78,7 @@ fun ColumnScope.NowPlayingScreen() {
         end = {
             if (app != null) {
                 FlatKey(Glyphs.OPEN, "Open app", size = FlatKeySize.Strip, trailing = true, a11y = "Open ${app.label}") {
-                    AppRepo.launch(ctx, app.pkg)
+                    launchApp(ctx, p, app, true)
                 }
             }
         },

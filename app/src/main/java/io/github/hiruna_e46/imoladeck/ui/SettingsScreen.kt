@@ -176,7 +176,7 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
 
                     Sheet.RESET -> Confirm(
                         "Reset all settings?",
-                        "Every setting goes back to its default. Your car photo, the My car text and your All apps edits stay.",
+                        "Every setting goes back to its default. Your car photo, the My car text and your most used apps stay.",
                         "Reset",
                     ) {
                         st.sheet = null
@@ -186,19 +186,17 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
 
                     Sheet.ABOUT, Sheet.LICENCES -> About(onDismiss = { st.sheet = null })
 
-                    Sheet.PICK_CARPLAY, Sheet.PICK_RADIO, Sheet.PICK_NAV, Sheet.PICK_VEHICLE -> {
+                    Sheet.PICK_CARPLAY, Sheet.PICK_RADIO, Sheet.PICK_VEHICLE -> {
                         val sheet = st.sheet!!
                         val title = when (sheet) {
                             Sheet.PICK_CARPLAY -> phoneAppName(p)
                             Sheet.PICK_RADIO -> "Radio app"
-                            Sheet.PICK_NAV -> "Navigation app"
                             else -> "Car settings app"
                         }
                         AppPicker(title, st.apps.filter { it.pkg != SELF_SETTINGS }, onDismiss = { st.sheet = null }) { app ->
                             when (sheet) {
                                 Sheet.PICK_CARPLAY -> p.carplayPkg = app.pkg
                                 Sheet.PICK_RADIO -> p.radioPkg = app.pkg
-                                Sheet.PICK_NAV -> p.navPkg = app.pkg
                                 else -> p.vehiclePkg = app.pkg
                             }
                             st.sheet = null
@@ -361,12 +359,6 @@ private fun AppsSection() {
         val chosen = if (p.phoneType == "android" && p.carplayPkg.isBlank()) null else roleLabel(p.carplayPkg, st.apps, "carplay")
         ValueButton(chosen ?: "Choose") { st.sheet = Sheet.PICK_CARPLAY }
     }
-    // A maps app on the unit itself (CarPlay brings its own): listed right after the phone app in All apps.
-    SettingRow("Navigation app", "Listed after ${phoneShort(p)} in All apps") {
-        // A chosen app that has since been removed falls back to the best guess, as All apps does.
-        val nav = roleLabel(p.navPkg, st.apps, "nav") ?: AppRepo.guess(st.apps, "nav")?.label
-        ValueButton(nav ?: "None found") { st.sheet = Sheet.PICK_NAV }
-    }
     SettingRow("Radio app", "Opened by the Radio tile") {
         ValueButton(roleLabel(p.radioPkg, st.apps, "radio") ?: "Choose") { st.sheet = Sheet.PICK_RADIO }
     }
@@ -429,7 +421,7 @@ private fun SystemSection(ctx: Context) {
     SettingRow("About Imola Deck", "v$version · ${socName()} · Android ${androidVersion()}") {
         ValueButton("Licences") { st.sheet = Sheet.ABOUT }
     }
-    SettingRow("Reset all settings", "Back to the defaults; your car photo and app edits stay", last = true) {
+    SettingRow("Reset all settings", "Back to the defaults; your car photo stays", last = true) {
         ValueButton("Reset", muted = true) { st.sheet = Sheet.RESET }
     }
 }
