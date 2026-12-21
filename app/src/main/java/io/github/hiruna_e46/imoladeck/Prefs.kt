@@ -56,7 +56,7 @@ class Prefs(context: Context) {
     var clock24 by boolPref("clock24h", true)
 
     /**
-     * Right-hand drive: what is pressed sits on the right, nearest the driver (the top strip's keys,
+     * Right-hand drive: what is pressed sits on the right, nearest the driver (the menu bar's keys,
      * Home's Radio and All apps column, the All apps dial, the list of Settings sections). Left is
      * the mirror image.
      */

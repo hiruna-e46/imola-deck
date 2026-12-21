@@ -307,7 +307,7 @@ fun ColumnScope.CarEditor() {
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia(), onPicked)
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), onPicked)
 
-    TopStrip(Screen.CAR, title = "My car")
+    TopStrip("My car")
     // The page doesn't move for the on-screen keyboard (adjustNothing), so make room for it here;
     // the focused field then scrolls into view above the keyboard.
     Row(

@@ -88,7 +88,7 @@ object Dims {
     /** CONTROL_H: drawn control height (SettingsScreen.kt:719) */
     val sizeControl = 48.dp
 
-    /** Top strip height and strip key (Parts.kt:828,869) */
+    /** Top strip height, under the menu bar on every screen but Home and the first run (TopStrip, Parts.kt) */
     val sizeStrip = 84.dp
 
     /** All apps list / edit row height (AppsLayouts.kt:601, AppsScreen.kt:230) */
@@ -139,7 +139,7 @@ object Dims {
     /** Drawn height of the segmented control in the Settings strip and Quick controls (SettingsScreen.kt:145, Quick.kt:111). */
     val sizeControlStrip = 56.dp
 
-    /** Overlay bar height when the unit's status bar height is unknown; otherwise it matches the status bar if 32-80 px (BarService.kt:417-423). */
+    /** Menu bar height (over other apps and at the top of every launcher screen) when the unit's status bar height is unknown; otherwise it matches the status bar if 32-80 px (BarService.barHeightPx). Its sizes scale by height / 48. */
     val sizeBar = 48.dp
 
     /** Confirm sheet width (SettingsScreen.kt:977). */
@@ -199,7 +199,7 @@ object Dims {
     /** Divider between clock/date and the marks, 1 x 22. bar/BarView.kt:156-160 (component OverlayBar) */
     val overlayBarDividerH = 22.dp
 
-    /** Accent bar across the Quick key while Quick controls is open. bar/BarView.kt:128-131 (component OverlayBar) */
+    /** Accent bar across the Quick key while Quick controls is open, and across the Home key on Home in the launcher. bar/BarView.kt, ui/MenuBar.kt (component OverlayBar) */
     val overlayBarUnderlineH = 3.dp
 
     /** On bar under a StateKey glyph, 36 x 3. AppsScreen.kt:191-197 (component StateKey) */
@@ -250,7 +250,7 @@ object Dims {
     /** First-run answer card height (Answer, FirstRun.kt:138-141) (component AnswerCard) */
     val sizeAnswerCardH = 216.dp
 
-    /** First-run finish card minimum height (FinishCard, FirstRun.kt). 330 fits picture 64 + title 32/38 on two lines + body 24/30 on two lines + the 76 switch row. With a 48 gap above the cards, the step 3 screen fits 600 at Medium: 28 + 10 + 32 + 46 + 48 + 330 + 76 + 28 = 598 (component FinishCard) */
+    /** First-run finish card minimum height (FinishCard, FirstRun.kt). 330 fits picture 64 + title 32/38 on two lines + body 24/30 on two lines + the 76 switch row. With a 28 gap above the cards, the step 3 screen fits 600 at Medium under the 48 menu bar: 48 + 10 + 32 + 46 + 28 + 330 + 76 + 28 = 598 (component FinishCard) */
     val sizeFinishCardMinH = 330.dp
 
     /** Caret height in a focused TextField (CarField, MyCar.kt:432-478) (component TextField) */

@@ -1,7 +1,6 @@
 package io.github.hiruna_e46.imoladeck.ui
 
 import android.os.SystemClock
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -819,7 +818,7 @@ private fun DrawScope.ringArc(color: Color, start: Float, sweep: Float, radius: 
 /**
  * Bumped when the wall clock may have jumped: the screen coming on after a sleep (a waiting
  * coroutine doesn't count the time asleep) or the time or time zone being set. Each bump starts
- * [rememberNow]'s minute again, so the strip shows the right time at once. Main thread only.
+ * [rememberNow]'s minute again, so the menu bar shows the right time at once. Main thread only.
  */
 object WallClock {
     var changes by mutableIntStateOf(0)
@@ -838,7 +837,7 @@ fun rememberNow(): State<Long> = produceState(System.currentTimeMillis(), WallCl
     }
 }
 
-/** The date as the strip and the menu bar both write it, US style: December 20, 2026. */
+/** The date as the menu bar writes it, in Imola Deck and over other apps, US style: December 20, 2026. */
 const val DATE_PATTERN = "MMMM d, yyyy"
 
 fun clockText(now: Long, h24: Boolean): String = SimpleDateFormat(if (h24) "HH:mm" else "h:mm", Locale.ENGLISH).format(Date(now))
@@ -846,76 +845,34 @@ fun clockText(now: Long, h24: Boolean): String = SimpleDateFormat(if (h24) "HH:m
 fun dateText(now: Long): String = SimpleDateFormat(DATE_PATTERN, Locale.ENGLISH).format(Date(now))
 
 /**
- * The 84 dp top strip. On Home: the time and date. On other screens: the screen title (title-l on
- * every screen). Quick controls and Home sit on the driver's side (right by default, for right-hand
- * drive).
+ * The 84 dp top strip under the menu bar, on every screen but Home and the first run: the screen's
+ * title (title-l) on the far side, with [afterTitle] beside it, and the screen's own keys ([end],
+ * Now playing's Open app, say) on the driver's side (right by default, for right-hand drive). The
+ * clock, Quick controls, Back and Home are in the menu bar above it (see MenuBar).
  */
 @Composable
-fun TopStrip(
-    /** The screen this strip belongs to. Its keys go by this, not by the screen that is showing. */
-    screen: Screen,
-    title: String? = null,
-    afterTitle: (@Composable () -> Unit)? = null,
-    /** False leaves the Quick controls key out (Now playing has its own key there). */
-    quickKey: Boolean = true,
-    end: (@Composable () -> Unit)? = null,
-) {
+fun TopStrip(title: String, afterTitle: (@Composable () -> Unit)? = null, end: (@Composable () -> Unit)? = null) {
     val p = LocalPrefs.current
-    val st = LocalLauncher.current
-    val driverRight = p.driverRight
     val info: @Composable () -> Unit = {
-        if (title != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BasicText(
-                    title,
-                    style = text(TypeScale.titleL, Palette.inkText, FontWeight.Medium),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                afterTitle?.invoke()
-            }
-        } else if (p.clockInBar) {
-            ClockAndDate(p.clock24)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BasicText(
+                title,
+                style = text(TypeScale.titleL, Palette.inkText, FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            afterTitle?.invoke()
         }
-    }
-    // Home has only Quick controls (you're already home), which is also the way into Settings;
-    // Settings has only Home; other pages have both. A screen stays drawn while it fades out, so
-    // its keys must not change when another screen takes over.
-    val keys: @Composable () -> Unit = {
-        end?.invoke()
-        if (quickKey && screen != Screen.SETTINGS) StripKey(Glyphs.QUICK, "Quick controls") { st.quick = true }
-        if (screen != Screen.HOME) StripKey(Glyphs.HOME, "Home", fill = true) { st.screen = Screen.HOME }
     }
     Row(Modifier.fillMaxWidth().height(Dims.sizeStrip), verticalAlignment = Alignment.CenterVertically) {
-        if (driverRight) {
+        if (p.driverRight) {
             info()
             Spacer(Modifier.weight(1f))
-            keys()
+            end?.invoke()
         } else {
-            keys()
+            end?.invoke()
             Spacer(Modifier.weight(1f))
             info()
         }
-    }
-}
-
-/** The time (title, tabular figures, so nothing shifts as the minutes change), a faint divider and the date. */
-@Composable
-fun ClockAndDate(h24: Boolean) {
-    val now by rememberNow()
-    val divider = Palette.clockDivider
-    val fade = remember(divider) { Brush.verticalGradient(listOf(Color.Transparent, divider, Color.Transparent)) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dims.space16)) {
-        BasicText(clockText(now, h24), style = text(TypeScale.title, Palette.inkStrong, FontWeight.Medium, tabular = true), maxLines = 1)
-        Box(Modifier.size(HAIRLINE, Dims.topStripDividerH).background(fade))
-        BasicText(dateText(now), style = text(TypeScale.body, Palette.inkSec), maxLines = 1)
-    }
-}
-
-/** An 84 x 84 icon key in the top strip: Quick controls, Home. */
-@Composable
-fun StripKey(icon: String, label: String, fill: Boolean = false, onClick: () -> Unit) {
-    Box(Modifier.size(Dims.sizeStrip).tap(label, onClick = onClick), contentAlignment = Alignment.Center) {
-        Glyph(icon, Dims.space32, Palette.inkStrong, fill = fill)
     }
 }

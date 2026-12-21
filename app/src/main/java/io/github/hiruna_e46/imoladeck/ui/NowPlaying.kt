@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -72,9 +73,7 @@ fun ColumnScope.NowPlayingScreen() {
     val bluetooth = m?.pkg == BLUETOOTH_PKG
     val app = if (m == null || bluetooth) null else st.apps.firstOrNull { it.pkg == m.pkg }
     TopStrip(
-        Screen.NOW,
         title = "Now playing",
-        quickKey = false,
         end = {
             if (app != null) {
                 FlatKey(Glyphs.OPEN, "Open app", size = FlatKeySize.Strip, trailing = true, a11y = "Open ${app.label}") {
@@ -87,7 +86,8 @@ fun ColumnScope.NowPlayingScreen() {
     val cover: @Composable () -> Unit = { Cover(m) }
     val details: @Composable (Modifier) -> Unit = { mod ->
         Column(
-            mod.height(if (p.largeText) NP_LARGE_COLUMN else Dims.nowPlayingCover),
+            // As tall as the cover; with Large text, the whole height of the row, so nothing is cut off.
+            mod.then(if (p.largeText) Modifier.fillMaxHeight() else Modifier.height(Dims.nowPlayingCover)),
             verticalArrangement = Arrangement.spacedBy(Dims.space14),
         ) {
             Row(
@@ -146,8 +146,10 @@ fun ColumnScope.NowPlayingScreen() {
             }
         }
     }
+    // With Large text the details need every bit of height under the menu bar and the strip (about
+    // 434 at 1024 x 600), so the row starts right under the strip instead of 10 below it.
     Row(
-        Modifier.weight(1f).fillMaxWidth().padding(top = Dims.space10),
+        Modifier.weight(1f).fillMaxWidth().then(if (p.largeText) Modifier else Modifier.padding(top = Dims.space10)),
         horizontalArrangement = Arrangement.spacedBy(Dims.nowPlayingRowGap),
     ) {
         if (p.driverRight) {
@@ -159,9 +161,6 @@ fun ColumnScope.NowPlayingScreen() {
         }
     }
 }
-
-/** The details column's height with Large text: taller than the cover, so nothing is cut off. No token. */
-private val NP_LARGE_COLUMN = 440.dp
 
 /** The note drawn when a source sends no cover. No token. */
 private val COVER_NOTE = 120.dp

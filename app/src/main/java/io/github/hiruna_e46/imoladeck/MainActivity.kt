@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -43,6 +44,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import io.github.hiruna_e46.imoladeck.bar.BarKey
 import io.github.hiruna_e46.imoladeck.bar.BarService
 import io.github.hiruna_e46.imoladeck.diag.Diag
 import io.github.hiruna_e46.imoladeck.diag.Discover
@@ -58,6 +60,7 @@ import io.github.hiruna_e46.imoladeck.ui.HomeScreen
 import io.github.hiruna_e46.imoladeck.ui.LauncherState
 import io.github.hiruna_e46.imoladeck.ui.LocalLauncher
 import io.github.hiruna_e46.imoladeck.ui.LocalPrefs
+import io.github.hiruna_e46.imoladeck.ui.MenuBar
 import io.github.hiruna_e46.imoladeck.ui.MessageBandHost
 import io.github.hiruna_e46.imoladeck.ui.NowPlayingScreen
 import io.github.hiruna_e46.imoladeck.ui.PAGE_BAR
@@ -204,46 +207,55 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 DesignScale {
-                    Backdrop(prefs.lighting) {
-                        // Every screen stays built once it has been opened (except the car editor), so
-                        // switching never has to build a screen on its first frame. Switching is one
-                        // short cross-fade: the screen leaving fades out while the new one fades in and
-                        // settles from 12 dp lower (Home from a touch smaller). All of it runs in the
-                        // graphics layer: nothing recomposes while it plays.
-                        Box(Modifier.fillMaxSize()) {
-                            ScreenLayer(Screen.HOME) { HomeScreen() }
-                            ScreenLayer(Screen.APPS) { AppsScreen() }
-                            ScreenLayer(Screen.SETTINGS) { SettingsScreen(onRequestHome = ::requestHomeRole) }
-                            ScreenLayer(Screen.CAR, keep = false) { CarEditor() }
-                            ScreenLayer(Screen.SETUP, keep = false) {
-                                FirstRunScreen(openPages = { pages ->
-                                    state.setupPages.clear()
-                                    state.setupPages.addAll(pages)
-                                    state.setupPagesAt = SystemClock.elapsedRealtime()
-                                    nextSetupPage()
-                                })
+                    // The menu bar on every screen, Home included (the owner's ask, 21 Dec 2026), and
+                    // under it everything else: screens, sheets, overlays and the message band.
+                    Column(Modifier.fillMaxSize()) {
+                        LauncherBar()
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            Backdrop(prefs.lighting) {
+                                // Every screen stays built once it has been opened (except the car editor), so
+                                // switching never has to build a screen on its first frame. Switching is one
+                                // short cross-fade: the screen leaving fades out while the new one fades in and
+                                // settles from 12 dp lower (Home from a touch smaller). All of it runs in the
+                                // graphics layer: nothing recomposes while it plays.
+                                Box(Modifier.fillMaxSize()) {
+                                    ScreenLayer(Screen.HOME) { HomeScreen() }
+                                    ScreenLayer(Screen.APPS) { AppsScreen() }
+                                    ScreenLayer(Screen.SETTINGS) { SettingsScreen(onRequestHome = ::requestHomeRole) }
+                                    ScreenLayer(Screen.CAR, keep = false) { CarEditor() }
+                                    ScreenLayer(Screen.SETUP, keep = false) {
+                                        FirstRunScreen(openPages = { pages ->
+                                            state.setupPages.clear()
+                                            state.setupPages.addAll(pages)
+                                            state.setupPagesAt = SystemClock.elapsedRealtime()
+                                            nextSetupPage()
+                                        })
+                                    }
+                                    ScreenLayer(Screen.NOW, keep = false) { NowPlayingScreen() }
+                                    if (state.quick) {
+                                        QuickControls(
+                                            apps = state.apps,
+                                            // Just under the menu bar, where it opens over other apps too.
+                                            top = Dims.space14,
+                                            onClose = { state.quick = false },
+                                            onSettings = {
+                                                state.quick = false
+                                                state.settingsUnitTab = false
+                                                state.screen = Screen.SETTINGS
+                                            },
+                                        )
+                                    }
+                                    // Settings › Unit › This unit, over the whole screen under the menu bar (Settings closes it when it is left).
+                                    if (state.sheet == Sheet.THIS_UNIT && state.screen == Screen.SETTINGS) ThisUnitSheet()
+                                    // Settings › System › Unit report, the same way and for the same reason.
+                                    if (state.sheet == Sheet.UNIT_REPORT && state.screen == Screen.SETTINGS) UnitReportSheet()
+                                    if (UnitCheck.open) UnitCheckOverlay(apps = state.apps, onDismiss = { UnitCheck.open = false })
+                                    if (Discover.open) DiscoverOverlay(onDismiss = { Discover.open = false })
+                                    state.choosingRole?.let { RoleChooser(it) }
+                                    // The one message band, on the bottom edge over every screen and sheet.
+                                    MessageBandHost(state.messages, Modifier.align(Alignment.BottomCenter))
+                                }
                             }
-                            ScreenLayer(Screen.NOW, keep = false) { NowPlayingScreen() }
-                            if (state.quick) {
-                                QuickControls(
-                                    apps = state.apps,
-                                    onClose = { state.quick = false },
-                                    onSettings = {
-                                        state.quick = false
-                                        state.settingsUnitTab = false
-                                        state.screen = Screen.SETTINGS
-                                    },
-                                )
-                            }
-                            // Settings › Unit › This unit, over the whole screen (Settings closes it when it is left).
-                            if (state.sheet == Sheet.THIS_UNIT && state.screen == Screen.SETTINGS) ThisUnitSheet()
-                            // Settings › System › Unit report, over the whole screen for the same reason.
-                            if (state.sheet == Sheet.UNIT_REPORT && state.screen == Screen.SETTINGS) UnitReportSheet()
-                            if (UnitCheck.open) UnitCheckOverlay(apps = state.apps, onDismiss = { UnitCheck.open = false })
-                            if (Discover.open) DiscoverOverlay(onDismiss = { Discover.open = false })
-                            state.choosingRole?.let { RoleChooser(it) }
-                            // The one message band, on the bottom edge over every screen and sheet.
-                            MessageBandHost(state.messages, Modifier.align(Alignment.BottomCenter))
                         }
                     }
                 }
@@ -390,12 +402,38 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.hasCategory(Intent.CATEGORY_HOME)) {
-            state.screen = Screen.HOME
-            state.choosingRole = null
-            state.quick = false
-        }
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) goHome()
         openAsked(intent)
+    }
+
+    /**
+     * The unit's Home key, the menu bar's Home key over another app (both arrive as a Home intent)
+     * and the menu bar's Home key here: back to Home, with every overlay closed.
+     */
+    private fun goHome() {
+        state.screen = Screen.HOME
+        state.choosingRole = null
+        state.quick = false
+        UnitCheck.open = false
+        Discover.open = false
+    }
+
+    /**
+     * The menu bar at the top of every screen. Its own composable, so the keys' underlines (Home on
+     * Home, Quick controls while open) recompose the bar alone, not the whole launcher.
+     */
+    @Composable
+    private fun LauncherBar() {
+        MenuBar(quickOpen = state.quick, homeOpen = state.screen == Screen.HOME) { key ->
+            when (key) {
+                BarKey.QUICK -> state.quick = !state.quick
+
+                // The same as Android's Back: whatever is open closes, else back towards Home.
+                BarKey.BACK -> onBackPressedDispatcher.onBackPressed()
+
+                BarKey.HOME -> goHome()
+            }
+        }
     }
 
     /** The bar's Quick controls can ask for Settings. */

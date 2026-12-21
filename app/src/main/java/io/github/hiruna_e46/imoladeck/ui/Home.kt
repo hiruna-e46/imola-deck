@@ -233,7 +233,6 @@ fun ColumnScope.HomeScreen() {
     val ctx = LocalContext.current
     val gap = Dims.space24
     val music = UnitData.music.takeIf { p.musicCard }
-    TopStrip(Screen.HOME)
     val column: @Composable () -> Unit = {
         Column(Modifier.width(HOME_COLUMN_W).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
             Crossfade(
@@ -310,8 +309,9 @@ fun ColumnScope.HomeScreen() {
         }
     }
     val car: @Composable RowScope.() -> Unit = { MyCarTile() }
+    // No strip on Home: the menu bar above has the clock and the keys, and the tiles start a margin under it.
     Row(
-        Modifier.weight(1f).fillMaxWidth().padding(top = Dims.space10),
+        Modifier.weight(1f).fillMaxWidth().padding(top = Dims.sizeMargin),
         horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
         if (p.driverRight) {

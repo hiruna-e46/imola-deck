@@ -93,7 +93,6 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
     BackHandler(enabled = Diag.open) { Diag.open = false }
 
     TopStrip(
-        Screen.SETTINGS,
         title = "Settings",
         afterTitle = {
             // Two tabs: Imola Deck's own settings, and the way to the unit's pages.
@@ -198,7 +197,7 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
 
                     Sheet.BAR_SETUP -> BarSetup(onDone = { st.sheet = null })
 
-                    // Drawn over the whole screen by MainActivity: they are too tall for the space under the strip.
+                    // Drawn under the menu bar by MainActivity, over the strip too: they are too tall for the space under it.
                     Sheet.THIS_UNIT, Sheet.UNIT_REPORT -> Unit
 
                     null -> Unit
@@ -730,21 +729,21 @@ private fun Confirm(title: String, body: String, action: String, onConfirm: () -
 private fun BarSetup(onDone: () -> Unit) {
     val p = LocalPrefs.current
     val ctx = LocalContext.current
-    // At Large text the four points are taller, so the sheet is set a little tighter to keep
-    // everything on screen. If a unit still has no room, the points scroll and the buttons stay.
-    val tight = p.largeText
+    // Under the menu bar and the strip there are 430 of height for the sheet, so it is set tight
+    // (the spacing it used to have only at Large text): the four points just fit at Medium. If they
+    // don't (Large text, a taller status bar), the points scroll and the buttons stay.
     Sheet("Menu bar in other apps", Glyphs.CARD, Dims.sizeSheetBarSetup, onClose = onDone) {
         Column(
             Modifier.fillMaxWidth().padding(
                 start = Dims.space26,
                 end = Dims.space26,
-                top = if (tight) Dims.space14 else Dims.space20,
-                bottom = if (tight) Dims.space16 else Dims.space22,
+                top = Dims.space14,
+                bottom = Dims.space16,
             ),
         ) {
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(if (tight) Dims.space10 else Dims.space16),
+                verticalArrangement = Arrangement.spacedBy(Dims.space10),
             ) {
                 BarPoint(
                     Glyphs.CARD,
@@ -764,7 +763,7 @@ private fun BarSetup(onDone: () -> Unit) {
                 )
             }
             Row(
-                Modifier.fillMaxWidth().padding(top = if (tight) Dims.space16 else Dims.space28),
+                Modifier.fillMaxWidth().padding(top = Dims.space16),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Dims.space16, Alignment.End),
             ) {

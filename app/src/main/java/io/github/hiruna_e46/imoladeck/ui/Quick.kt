@@ -49,8 +49,8 @@ internal val NIGHT_LABELS = listOf("Sunset", "Headlights", "On", "Off")
 
 /**
  * Quick controls: one sheet with the four things reached for most (Wi-Fi, Bluetooth, the hotspot's
- * state, the unit's sound page) and Night mode. It opens from the key in the top strip, and from
- * the bar in other apps, where [top] puts it just under the bar instead of in the middle. The
+ * state, the unit's sound page) and Night mode. It opens from the menu bar's key, in Imola Deck and
+ * over other apps, and [top] puts it just under the bar instead of in the middle. The
  * Settings key in its title bar leads to Settings, parked or moving.
  *
  * Brightness is left to the unit: Headlights night mode reads the unit's own dimming, and a second

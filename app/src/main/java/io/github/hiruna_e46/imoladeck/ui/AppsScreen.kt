@@ -68,7 +68,7 @@ fun ColumnScope.AppsScreen() {
     val ctx = LocalContext.current
     val layout = AppsLayout.of(p.appsLayout)
     // The List has its own header: the dial is the Home button. Cards and Grid keep the usual strip.
-    if (layout == AppsLayout.LIST) ListHeader() else TopStrip(Screen.APPS, title = "All apps")
+    if (layout == AppsLayout.LIST) ListHeader() else TopStrip("All apps")
 
     // A visit starts each time All apps comes on screen (appsVisit, bumped with the screen change)
     // and each time Imola Deck comes back to the front (resumes), say with Back from the app just

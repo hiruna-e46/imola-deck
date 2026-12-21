@@ -43,10 +43,10 @@ import io.github.hiruna_e46.imoladeck.diag.HealthLog
  *   whether to show or hide. Nothing else in the event is looked at.
  *
  * Android never hides an accessibility window by itself, so the bar takes itself off the screen
- * for the launcher (which has its own strip), the reverse camera apps it knows by name, the phone
- * app (CarPlay and Android Auto draw their own bars) and any app the driver adds in the Unit
- * check. When it is hidden its window is removed, so it can never swallow a touch meant for the
- * app below.
+ * for the launcher (which draws the same bar itself: never two bars), the reverse camera apps it
+ * knows by name, the phone app (CarPlay and Android Auto draw their own bars; the owner chose on
+ * 21 Dec 2026 to keep the bar hidden there) and any app the driver adds in the Unit check. When
+ * it is hidden its window is removed, so it can never swallow a touch meant for the app below.
  *
  * It fails towards hidden: until it has been told which app is in front it stays away, and while
  * the unit says the car is reversing nothing brings it back. Which app draws the reverse camera on

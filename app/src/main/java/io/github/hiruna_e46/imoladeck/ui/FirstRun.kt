@@ -106,8 +106,7 @@ fun ColumnScope.FirstRunScreen(openPages: (List<String>) -> Unit) {
     // Back steps back; on the first question it does nothing (Skip set-up is the way out).
     BackHandler(enabled = st.screen == Screen.SETUP && st.choosingRole == null) { if (step > 0) step-- }
 
-    // No top strip here: there is nowhere else to go yet. The third screen starts higher, for its cards.
-    Spacer(Modifier.height(if (step == 2) Dims.sizeMargin else Dims.sizeStrip))
+    // No top strip here, only the menu bar above: the questions are centred under it.
     // Centred in the room above the footer; at Large text it scrolls instead of cutting anything
     // off, and the footer with Next stays where it is.
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -190,10 +189,10 @@ fun ColumnScope.FirstRunScreen(openPages: (List<String>) -> Unit) {
 }
 
 /**
- * The gap above the third screen's cards: 48, not the 60 of the questions, so the screen fits 600 at
- * Medium (see Dims.sizeFinishCardMinH). No space token is 48.
+ * The gap above the third screen's cards: 28, not the 60 of the questions, so the screen fits 600 at
+ * Medium under the 48 menu bar: 48 + 10 + 32 + 46 + 28 + 330 + 76 + 28 = 598 (see Dims.sizeFinishCardMinH).
  */
-private val FINISH_GAP = 48.dp
+private val FINISH_GAP = Dims.space28
 
 /** The tick in the corner of the chosen answer. No token. */
 private val ANSWER_TICK = 30.dp

@@ -47,7 +47,8 @@ private val SIGNAL_GLYPH = 30.dp
  * The speed is not listed: nothing on screen uses it now that nothing locks while driving. It is
  * still read for the Unit report.
  *
- * Drawn over the whole screen: the 100 dp lines and the note don't fit under the top strip. It
+ * Drawn over the whole screen under the menu bar: the 100 dp lines and the note don't fit under the
+ * top strip. It
  * closes like the other sheets: tap its title or outside it, or press Back.
  */
 @Composable

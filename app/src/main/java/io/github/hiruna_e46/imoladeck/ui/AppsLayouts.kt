@@ -268,31 +268,23 @@ private fun dialScale(d: Float): Float = HOME_RING / DIAL + (1f - HOME_RING / DI
 /** Eases 0..1 slices of the List's entrance: [from] to [from]+[len] of the whole move. */
 private fun part(t: Float, from: Float, len: Float): Float = Easings.easingEnter.transform(((t - from) / len).coerceIn(0f, 1f))
 
-/** The List's own header: time and date on one side, the title on the other. The dial below is Home. */
+/**
+ * The List's own header: the title on the driver's side, over the dial, which is the Home button.
+ * The clock and the date are in the menu bar above.
+ */
 @Composable
 fun ListHeader() {
     val p = LocalPrefs.current
     val st = LocalLauncher.current
-    // The title fades in with the List's entrance.
-    val title: @Composable () -> Unit = {
+    Row(Modifier.fillMaxWidth().height(Dims.sizeStrip), verticalAlignment = Alignment.CenterVertically) {
+        if (p.driverRight) Spacer(Modifier.weight(1f))
+        // The title fades in with the List's entrance.
         BasicText(
             "All apps",
             style = text(TypeScale.titleL, Palette.inkText),
             modifier = Modifier.graphicsLayer { alpha = part(st.listMotion, 0.35f, 0.3f) },
             maxLines = 1,
         )
-    }
-    val clock: @Composable () -> Unit = { if (p.clockInBar) ClockAndDate(p.clock24) }
-    Row(Modifier.fillMaxWidth().height(Dims.sizeStrip), verticalAlignment = Alignment.CenterVertically) {
-        if (p.driverRight) {
-            clock()
-            Spacer(Modifier.weight(1f))
-            title()
-        } else {
-            title()
-            Spacer(Modifier.weight(1f))
-            clock()
-        }
     }
 }
 

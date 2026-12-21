@@ -36,9 +36,10 @@ import java.util.TimeZone
  * is running. Sizes are given for a 1024 x 600 screen and scaled to others, like the launcher.
  *
  * The clock, the date and the two status marks sit on the far side; Quick controls, Back and Home
- * sit on the driver's side, as the launcher's own strip does. A key lights its whole 112 px width
- * when pressed, and Quick controls keeps an accent underline while its sheet is open. Its inks
- * follow night like the launcher's (see NightWatch), also while the launcher is hidden.
+ * sit on the driver's side. A key lights its whole 112 px width when pressed, and Quick controls
+ * keeps an accent underline while its sheet is open. Its inks follow night like the launcher's (see
+ * NightWatch), also while the launcher is hidden. The launcher draws the same bar at the top of its
+ * own screens (ui/MenuBar.kt, in Compose); the key order, glyphs and names below are shared with it.
  */
 @SuppressLint("ViewConstructor")
 internal class BarView(context: Context, private val prefs: Prefs, private val onKey: (BarKey) -> Unit) : View(context) {
@@ -48,7 +49,7 @@ internal class BarView(context: Context, private val prefs: Prefs, private val o
     private val clock24 = SimpleDateFormat("HH:mm", Locale.ENGLISH)
     private val clock12 = SimpleDateFormat("h:mm", Locale.ENGLISH)
 
-    /** The same wording as the date on Home's strip ("December 20, 2026"). */
+    /** The same wording as the date in the launcher's menu bar ("December 20, 2026"; see ui/dateText). */
     private val dateFormat = SimpleDateFormat(DATE_PATTERN, Locale.ENGLISH)
     private var dividerFade: Shader? = null
     private var dividerFor = 0f
@@ -112,9 +113,8 @@ internal class BarView(context: Context, private val prefs: Prefs, private val o
     /** The same parsed glyphs the launcher draws (always on the main thread, as here). */
     private fun path(d: String): Path = PathCache[d].asAndroidPath()
 
-    /** The keys in the order they are drawn from the left, and where each begins. */
-    private fun keys(): List<BarKey> =
-        if (prefs.driverRight) listOf(BarKey.QUICK, BarKey.BACK, BarKey.HOME) else listOf(BarKey.HOME, BarKey.BACK, BarKey.QUICK)
+    /** The keys in the order they are drawn from the left. */
+    private fun keys(): List<BarKey> = barKeys(prefs.driverRight)
 
     private fun keyW(): Float = Dims.overlayBarKeyW.value * width / 1024f
     private fun keysLeft(): Float = if (prefs.driverRight) width - keyW() * 3 else 0f
@@ -147,12 +147,7 @@ internal class BarView(context: Context, private val prefs: Prefs, private val o
                 paint.color = prefs.accent.toArgb()
                 c.drawRect(left, h - Dims.overlayBarUnderlineH.value * s, left + kw, h, paint)
             }
-            val icon = when (key) {
-                BarKey.QUICK -> Glyphs.QUICK
-                BarKey.BACK -> Glyphs.RETURN
-                BarKey.HOME -> Glyphs.HOME
-            }
-            glyph(c, icon, left + kw / 2f, h / 2f, Dims.space28.value * s, keyInk, 2f, fill = key == BarKey.HOME)
+            glyph(c, key.glyph, left + kw / 2f, h / 2f, Dims.space28.value * s, keyInk, 2f, fill = key == BarKey.HOME)
         }
 
         // Clock, date, divider, status marks: out from the left edge for right-hand drive, mirrored
@@ -291,6 +286,29 @@ internal class BarView(context: Context, private val prefs: Prefs, private val o
         return true
     }
 }
+
+/** The bar's keys in the order they are drawn from the left: Home outermost on the driver's side. */
+private val KEYS_RIGHT = listOf(BarKey.QUICK, BarKey.BACK, BarKey.HOME)
+private val KEYS_LEFT = listOf(BarKey.HOME, BarKey.BACK, BarKey.QUICK)
+
+/** The keys from the left for right-hand ([driverRight]) or left-hand drive. Also used by the launcher's MenuBar. */
+internal fun barKeys(driverRight: Boolean): List<BarKey> = if (driverRight) KEYS_RIGHT else KEYS_LEFT
+
+/** The glyph each key shows (Home filled, the others drawn as lines). */
+internal val BarKey.glyph: String
+    get() = when (this) {
+        BarKey.QUICK -> Glyphs.QUICK
+        BarKey.BACK -> Glyphs.RETURN
+        BarKey.HOME -> Glyphs.HOME
+    }
+
+/** What a screen reader says for each key in the launcher's MenuBar (the overlay bar is hidden from it). */
+internal val BarKey.label: String
+    get() = when (this) {
+        BarKey.QUICK -> "Quick controls"
+        BarKey.BACK -> "Back"
+        BarKey.HOME -> "Home"
+    }
 
 /** One of the app's fonts, or the system's if it can't be read. */
 private fun font(context: Context, id: Int): Typeface? = try {
