@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -34,13 +33,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.hiruna_e46.imoladeck.AppRepo
 import io.github.hiruna_e46.imoladeck.NowPlaying
 import io.github.hiruna_e46.imoladeck.Radios
 import io.github.hiruna_e46.imoladeck.UnitData
+import io.github.hiruna_e46.imoladeck.ui.theme.Dims
+import io.github.hiruna_e46.imoladeck.ui.theme.Palette
+import io.github.hiruna_e46.imoladeck.ui.theme.TypeScale
 import kotlinx.coroutines.delay
 
 /**
@@ -58,32 +58,27 @@ fun ColumnScope.NowPlayingScreen() {
     val p = LocalPrefs.current
     val ctx = LocalContext.current
     val live = UnitData.music
-    // The last song stays up through the short gap some apps leave between two songs.
+    // The last song stays up through the short gap some apps leave between two songs. Kept by an
+    // effect, not written while composing.
     var last by remember { mutableStateOf(live) }
-    if (live != null) last = live
+    LaunchedEffect(live) { if (live != null) last = live }
     LaunchedEffect(live == null) {
         if (live == null) {
             delay(3_000)
             if (st.screen == Screen.NOW) st.screen = Screen.HOME
         }
     }
-    val m = last
+    val m = live ?: last
     val bluetooth = m?.pkg == BLUETOOTH_PKG
     val app = if (m == null || bluetooth) null else st.apps.firstOrNull { it.pkg == m.pkg }
     TopStrip(
         Screen.NOW,
         title = "Now playing",
-        titleSize = 28,
         quickKey = false,
         end = {
             if (app != null) {
-                Row(
-                    Modifier.height(84.dp).tap("Open ${app.label}") { AppRepo.launch(ctx, app.pkg) }.padding(horizontal = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    BasicText("Open app", style = ts(24, FontWeight.Medium, Ink.strong), maxLines = 1)
-                    Glyph(Glyphs.OPEN, 22.dp, Ink.sec, stroke = 2.2f)
+                FlatKey(Glyphs.OPEN, "Open app", size = FlatKeySize.Strip, trailing = true, a11y = "Open ${app.label}") {
+                    AppRepo.launch(ctx, app.pkg)
                 }
             }
         },
@@ -91,31 +86,41 @@ fun ColumnScope.NowPlayingScreen() {
     if (m == null) return
     val cover: @Composable () -> Unit = { Cover(m) }
     val details: @Composable (Modifier) -> Unit = { mod ->
-        Column(mod.height(if (p.largeText) 440.dp else COVER), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            mod.height(if (p.largeText) NP_LARGE_COLUMN else Dims.nowPlayingCover),
+            verticalArrangement = Arrangement.spacedBy(Dims.space14),
+        ) {
             Row(
-                Modifier.height(48.dp),
+                Modifier.height(Dims.sizeControl),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(Dims.space12),
             ) {
-                Glyph(if (bluetooth) Glyphs.BLUETOOTH else Glyphs.NOTE, 24.dp, Ink.sec)
+                Glyph(if (bluetooth) Glyphs.BLUETOOTH else Glyphs.NOTE, Dims.space24, Palette.inkSec)
                 val source = when {
                     bluetooth -> Radios.bluetoothDevice?.let { "Bluetooth · $it" } ?: "Bluetooth"
                     else -> app?.label ?: "Music app"
                 }
-                BasicText(source, style = ts(22, color = Ink.sec), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(source, style = text(TypeScale.body, Palette.inkSec), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Dims.space6)) {
                 BasicText(
                     m.title,
-                    style = ts(40, FontWeight.SemiBold, Ink.strong).copy(lineHeight = (TextScale.scaled(40) * 1.15f).sp),
+                    style = text(TypeScale.display, Palette.inkStrong, FontWeight.SemiBold),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (m.artist.isNotEmpty()) BasicText(m.artist, style = ts(30), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (m.artist.isNotEmpty()) {
+                    BasicText(
+                        m.artist,
+                        style = text(TypeScale.bodyL, Palette.inkText, FontWeight.Normal),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (m.album.isNotEmpty()) {
                     BasicText(
                         m.album,
-                        style = ts(24, color = Ink.sec),
+                        style = text(TypeScale.body, Palette.inkSec),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -124,19 +129,27 @@ fun ColumnScope.NowPlayingScreen() {
             Spacer(Modifier.weight(1f))
             Progress(m)
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = Dims.space8),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                PlayKey(Glyphs.PREV, "Previous track", 48.dp, Ink.strong) { UnitData.prev() }
-                PlayKey(if (m.playing) Glyphs.PAUSE else Glyphs.PLAY, if (m.playing) "Pause" else "Play", 72.dp, Ink.bright) {
-                    UnitData.playPause()
-                }
-                PlayKey(Glyphs.NEXT, "Next track", 48.dp, Ink.strong) { UnitData.next() }
+                val key = Modifier.size(Dims.mediaKeysNpW, Dims.mediaKeysNpH)
+                MediaKey(Glyphs.PREV, "Previous track", key, Dims.mediaKeysGlyphNp, Palette.inkStrong) { UnitData.prev() }
+                MediaKey(
+                    if (m.playing) Glyphs.PAUSE else Glyphs.PLAY,
+                    if (m.playing) "Pause" else "Play",
+                    key,
+                    Dims.mediaKeysGlyphPlay,
+                    Palette.inkBright,
+                ) { UnitData.playPause() }
+                MediaKey(Glyphs.NEXT, "Next track", key, Dims.mediaKeysGlyphNp, Palette.inkStrong) { UnitData.next() }
             }
         }
     }
-    Row(Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+    Row(
+        Modifier.weight(1f).fillMaxWidth().padding(top = Dims.space10),
+        horizontalArrangement = Arrangement.spacedBy(Dims.nowPlayingRowGap),
+    ) {
         if (p.driverRight) {
             cover()
             details(Modifier.weight(1f))
@@ -147,19 +160,23 @@ fun ColumnScope.NowPlayingScreen() {
     }
 }
 
-private val COVER = 412.dp
+/** The details column's height with Large text: taller than the cover, so nothing is cut off. No token. */
+private val NP_LARGE_COLUMN = 440.dp
+
+/** The note drawn when a source sends no cover. No token. */
+private val COVER_NOTE = 120.dp
 
 @Composable
 private fun Cover(m: NowPlaying) {
-    FramedPanel(Modifier.size(COVER)) {
+    FramedPanel(Modifier.size(Dims.nowPlayingCover)) {
         val art = m.art
         if (art != null) {
             val img = remember(art) { art.asImageBitmap() }
             Image(img, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
             // No cover from this source (Bluetooth sends none on Android 9): a quiet note instead.
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-                Glyph(Glyphs.NOTE, 120.dp, Color.White.copy(alpha = 0.28f), stroke = 1.2f)
+            Box(Modifier.fillMaxSize().background(Palette.coverPlaceholder), contentAlignment = Alignment.Center) {
+                Glyph(Glyphs.NOTE, COVER_NOTE, Palette.dotStatusOff, stroke = 1.2f)
             }
         }
     }
@@ -179,24 +196,26 @@ private fun Progress(m: NowPlaying) {
     val length = m.durationMs
     if (at == null || length <= 0L) {
         // Keeps the keys where they are whether or not there is a line above them.
-        Spacer(Modifier.height(38.dp))
+        Spacer(Modifier.height(Dims.progressEmptyH))
         return
     }
     val done = (at.coerceIn(0L, length).toFloat() / length).coerceIn(0f, 1f)
-    val fill = Ink.strong
+    // The played part in the driver's accent, as the design system's progress bar.
+    val fill = LocalPrefs.current.accent
+    val track = Palette.progressTrack
     Column(
         Modifier.fillMaxWidth().semantics { contentDescription = "${timeText(at)} of ${timeText(length)}" },
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(Dims.space8),
     ) {
         Box(
-            Modifier.fillMaxWidth().height(6.dp).drawBehind {
-                val r = CornerRadius(size.height / 2f)
-                drawRoundRect(Color.White.copy(alpha = 0.14f), cornerRadius = r)
+            Modifier.fillMaxWidth().height(Dims.progressH).drawBehind {
+                val r = CornerRadius(Dims.radius3.toPx())
+                drawRoundRect(track, cornerRadius = r)
                 if (done > 0f) drawRoundRect(fill, size = Size(maxOf(size.width * done, size.height), size.height), cornerRadius = r)
             },
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            val style = ts(20, color = Ink.sec).copy(fontFeatureSettings = "tnum")
+            val style = text(TypeScale.body, Palette.inkSec, tabular = true)
             BasicText(timeText(at.coerceAtMost(length)), style = style, maxLines = 1)
             BasicText(timeText(length), style = style, maxLines = 1)
         }
@@ -209,18 +228,6 @@ internal fun timeText(ms: Long): String {
     val h = s / 3600
     val min = s % 3600 / 60
     val sec = s % 60
-    return if (h >
-        0
-    ) {
-        "$h:${min.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}"
-    } else {
-        "$min:${sec.toString().padStart(2, '0')}"
-    }
-}
-
-@Composable
-private fun PlayKey(icon: String, label: String, glyph: Dp, color: Color, onClick: () -> Unit) {
-    Box(Modifier.size(112.dp, 96.dp).tap(label, onClick = onClick), contentAlignment = Alignment.Center) {
-        Glyph(icon, glyph, color, fill = true)
-    }
+    val ss = sec.toString().padStart(2, '0')
+    return if (h > 0) "$h:${min.toString().padStart(2, '0')}:$ss" else "$min:$ss"
 }

@@ -18,8 +18,6 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -39,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -47,6 +44,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.hiruna_e46.imoladeck.bar.BarService
+import io.github.hiruna_e46.imoladeck.bar.NightWatch
 import io.github.hiruna_e46.imoladeck.diag.Diag
 import io.github.hiruna_e46.imoladeck.diag.Discover
 import io.github.hiruna_e46.imoladeck.diag.HealthLog
@@ -61,9 +59,8 @@ import io.github.hiruna_e46.imoladeck.ui.HomeScreen
 import io.github.hiruna_e46.imoladeck.ui.LauncherState
 import io.github.hiruna_e46.imoladeck.ui.LocalLauncher
 import io.github.hiruna_e46.imoladeck.ui.LocalPrefs
+import io.github.hiruna_e46.imoladeck.ui.MessageBandHost
 import io.github.hiruna_e46.imoladeck.ui.NowPlayingScreen
-import io.github.hiruna_e46.imoladeck.ui.OPENING_GIVE_UP_MS
-import io.github.hiruna_e46.imoladeck.ui.OPENING_SHOW_MS
 import io.github.hiruna_e46.imoladeck.ui.PAGE_BAR
 import io.github.hiruna_e46.imoladeck.ui.PAGE_HOME
 import io.github.hiruna_e46.imoladeck.ui.PAGE_MUSIC
@@ -74,12 +71,15 @@ import io.github.hiruna_e46.imoladeck.ui.Screen
 import io.github.hiruna_e46.imoladeck.ui.SettingsScreen
 import io.github.hiruna_e46.imoladeck.ui.Sheet
 import io.github.hiruna_e46.imoladeck.ui.ThisUnitSheet
-import io.github.hiruna_e46.imoladeck.ui.Toast
 import io.github.hiruna_e46.imoladeck.ui.Typing
 import io.github.hiruna_e46.imoladeck.ui.UnitCheckOverlay
 import io.github.hiruna_e46.imoladeck.ui.UnitReportSheet
+import io.github.hiruna_e46.imoladeck.ui.WallClock
 import io.github.hiruna_e46.imoladeck.ui.swallowTaps
 import io.github.hiruna_e46.imoladeck.ui.tapGuard
+import io.github.hiruna_e46.imoladeck.ui.theme.Dims
+import io.github.hiruna_e46.imoladeck.ui.theme.Durations
+import io.github.hiruna_e46.imoladeck.ui.theme.Easings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -131,7 +131,16 @@ class MainActivity : ComponentActivity() {
                     // Stamp both clocks now: the next heartbeat can be a minute away, and a launcher
                     // closed before it would otherwise look as if it had slept through this wake.
                     alive(now)
+                    // The clock and night may be out of date after a sleep.
+                    WallClock.changed()
+                    NightWatch.refresh()
                     handleWake()
+                }
+
+                // Set by hand, by the network or by a new time zone: the clock, the date and sunset move with it.
+                Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
+                    WallClock.changed()
+                    NightWatch.refresh()
                 }
             }
         }
@@ -154,9 +163,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Boot.init(applicationContext)
+        NightWatch.start(applicationContext, prefs)
         state.screen = homeOrSetup()
         openAsked(intent)
         setContent {
+            // TODO(WP4): audit Q18: move these effects into LauncherEffects() and the overlays below into
+            // Overlays(), so a message or an app tap doesn't run this whole root again. Left until the
+            // All apps editing lines (WP3) have gone from here.
             LaunchedEffect(prefs.fullscreen, Typing.active) { applyBars(prefs.fullscreen, Typing.active) }
             LaunchedEffect(state.screen) {
                 HealthLog.add("SCREEN", state.screen.name.lowercase())
@@ -164,35 +177,21 @@ class MainActivity : ComponentActivity() {
                 state.quick = false
                 Diag.onScreen(state.screen)
             }
-            // The My car editor never stays open while moving: moving off closes it (everything typed
-            // is already saved), and it can't be opened on the move.
-            LaunchedEffect(UnitData.moving, state.screen) {
-                if (UnitData.moving && state.screen == Screen.CAR) state.screen = Screen.HOME
-            }
-            // The Unit check is a page to read: like Settings' own pages it closes when the car moves off.
-            LaunchedEffect(UnitData.moving, UnitCheck.open) {
-                if (UnitData.moving && UnitCheck.open) UnitCheck.open = false
-            }
-            // First run: moving off puts the questions away. They are offered again at the next
-            // start or drive (see homeOrSetup), not at every stop.
-            LaunchedEffect(prefs.firstRunDone, UnitData.moving, state.screen) {
-                if (state.screen == Screen.SETUP && (prefs.firstRunDone || UnitData.moving)) state.screen = Screen.HOME
+            // Nothing here locks or closes while the car moves: the driver decides what is safe to touch.
+            // The first-run questions go once they have been answered (Done, or Skip).
+            LaunchedEffect(prefs.firstRunDone, state.screen) {
+                if (state.screen == Screen.SETUP && prefs.firstRunDone) state.screen = Screen.HOME
             }
             // An app was tapped: say "Opening…" if it is slow to come up, and give up after a while.
             // Imola Deck leaving the screen (onPause) ends it before either.
             LaunchedEffect(state.opening, state.openingSerial) {
                 if (state.opening == null) return@LaunchedEffect
-                delay(OPENING_SHOW_MS)
+                delay(Durations.durationOpeningShow.toLong())
                 state.openingShown = true
-                delay(OPENING_GIVE_UP_MS - OPENING_SHOW_MS)
+                delay((Durations.durationOpeningGiveUp - Durations.durationOpeningShow).toLong())
                 state.say("${state.openingLabel} didn’t open. Try again.")
                 state.opening = null
                 state.openingShown = false
-            }
-            LaunchedEffect(state.noteSerial) {
-                if (state.note == null) return@LaunchedEffect
-                delay(2600)
-                state.note = null
             }
             LaunchedEffect(state.reloadAsked) { if (state.reloadAsked > 0) reloadApps(debounce = false) }
             // Editing All apps is set-up, so it is parked only, like Settings. What was changed is already saved.
@@ -203,13 +202,8 @@ class MainActivity : ComponentActivity() {
                     state.say("Closed while driving. Your changes are kept.")
                 }
             }
-            LaunchedEffect(prefs.nightMode, UnitData.headlights) {
-                Night.load(applicationContext)
-                while (true) {
-                    Night.update(prefs.nightMode, UnitData.headlights)
-                    delay(30_000L)
-                }
-            }
+            // NightWatch looks every 30 s; a change of setting or headlights shows at once.
+            LaunchedEffect(prefs.nightMode, UnitData.headlights) { NightWatch.refresh() }
             CompositionLocalProvider(LocalPrefs provides prefs, LocalLauncher provides state) {
                 BackHandler(enabled = true) {
                     when {
@@ -263,7 +257,8 @@ class MainActivity : ComponentActivity() {
                             if (Discover.open) DiscoverOverlay(onDismiss = { Discover.open = false })
                             state.choosingRole?.let { RoleChooser(it) }
                             state.renaming?.let { RenameSheet(it) }
-                            Toast(state.note, Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp))
+                            // The one message band, on the bottom edge over every screen and sheet.
+                            MessageBandHost(state.messages, Modifier.align(Alignment.BottomCenter))
                         }
                     }
                 }
@@ -277,6 +272,8 @@ class MainActivity : ComponentActivity() {
             IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
             },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
@@ -373,9 +370,9 @@ class MainActivity : ComponentActivity() {
         applyBars(prefs.fullscreen)
         state.resumes++
         // Back from one of Android's pages after the first run: open the next one, after a moment on Home.
-        // Never while moving, and not if the first run was minutes ago (the driver left the pages).
+        // Not if the first run was minutes ago (the driver left the pages).
         if (state.setupPages.isNotEmpty()) {
-            if (UnitData.moving || SystemClock.elapsedRealtime() - state.setupPagesAt > SETUP_PAGES_MAX_MS) {
+            if (SystemClock.elapsedRealtime() - state.setupPagesAt > SETUP_PAGES_MAX_MS) {
                 state.setupPages.clear()
             } else {
                 setupJob?.cancel()
@@ -418,11 +415,10 @@ class MainActivity : ComponentActivity() {
         openAsked(intent)
     }
 
-    /** The bar's Quick controls can ask for Settings. Like its key there, this waits while the car moves. */
+    /** The bar's Quick controls can ask for Settings. */
     private fun openAsked(intent: Intent?) {
         if (intent?.getStringExtra(EXTRA_OPEN) != OPEN_SETTINGS) return
         intent.removeExtra(EXTRA_OPEN)
-        if (UnitData.moving) return
         state.quick = false
         state.choosingRole = null
         state.settingsUnitTab = false
@@ -443,7 +439,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Screens opened so far; their layers stay composed (hidden) after they are left. */
+    /**
+     * Screens opened so far; their layers stay composed (hidden) after they are left. A plain set on
+     * purpose: it is only added to during composition of the screen being opened, which recomposes
+     * anyway, and nothing has to recompose when it changes.
+     */
     private val opened = hashSetOf(Screen.HOME)
 
     @Composable
@@ -452,7 +452,10 @@ class MainActivity : ComponentActivity() {
         if (on && screen !in opened) opened.add(screen)
         val t by animateFloatAsState(
             targetValue = if (on) 1f else 0f,
-            animationSpec = tween(if (on) 260 else 200, easing = if (on) FastOutSlowInEasing else FastOutLinearInEasing),
+            animationSpec = tween(
+                if (on) Durations.durationMedium else Durations.durationShort,
+                easing = if (on) Easings.easingEnter else Easings.easingExit,
+            ),
             label = "screen",
         )
         // All apps stays in place through the List's exit, after Home has become the screen: the
@@ -479,14 +482,14 @@ class MainActivity : ComponentActivity() {
                             scaleX = k
                             scaleY = k
                         } else {
-                            translationY = (1f - t) * 12.dp.toPx()
+                            translationY = (1f - t) * Dims.space12.toPx()
                         }
                     }
                 }
                 // A screen that has just been switched to ignores touches for a moment (see tapGuard).
                 .then(if (on) Modifier.tapGuard() else Modifier)
                 .then(if (!home && on) Modifier.swallowTaps() else Modifier)
-                .padding(start = 28.dp, end = 28.dp, bottom = 28.dp),
+                .padding(start = Dims.sizeMargin, end = Dims.sizeMargin, bottom = Dims.sizeMargin),
             content = content,
         )
     }
@@ -574,9 +577,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Home, or the first-run questions if they are still to be offered and the car is at rest. */
+    /** Home, or the first-run questions if they are still to be offered. */
     private fun homeOrSetup(): Screen {
-        if (!state.setupDue || prefs.firstRunDone || UnitData.moving) return Screen.HOME
+        if (!state.setupDue || prefs.firstRunDone) return Screen.HOME
         state.setupDue = false
         return Screen.SETUP
     }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -17,10 +18,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -35,22 +36,20 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.hiruna_e46.imoladeck.AppRepo
-import io.github.hiruna_e46.imoladeck.Night
 import io.github.hiruna_e46.imoladeck.Prefs
 import io.github.hiruna_e46.imoladeck.UnitData
 import io.github.hiruna_e46.imoladeck.bar.BarService
+import io.github.hiruna_e46.imoladeck.ui.theme.Dims
+import io.github.hiruna_e46.imoladeck.ui.theme.Palette
+import io.github.hiruna_e46.imoladeck.ui.theme.TypeScale
 
 /** The phone tile's name on Home, from the first-run question (Settings › Apps › Phone). */
 fun phoneTitle(p: Prefs): String = when (p.phoneType) {
@@ -69,10 +68,11 @@ fun phoneShort(p: Prefs): String = when (p.phoneType) {
 fun phoneGlyph(p: Prefs): String = if (p.phoneType == "iphone") Glyphs.CARPLAY else Glyphs.PHONE
 
 /**
- * First run: two questions, one to a screen, asked once and only while parked (MainActivity shows
- * and hides this screen). Each screen is a question and its answers, nothing else to read:
- * explaining every answer makes a busy screen for someone meeting the launcher for the first
- * time. Nothing is saved until Next or Done, so Skip set-up leaves the starting answers alone.
+ * First run: two questions, one to a screen, asked once (MainActivity shows this screen at the first
+ * start, and at the start of a drive until it has been answered). Each screen is a question and its
+ * answers, nothing else to read: explaining every answer makes a busy screen for someone meeting the
+ * launcher for the first time. Nothing is saved until Next or Done, so Skip set-up leaves the
+ * starting answers alone.
  *
  * A third screen follows only if something is still to be switched on: the Home key opening Imola
  * Deck, notification access for the Music card, and the bar in other apps. One card each, side by
@@ -107,66 +107,60 @@ fun ColumnScope.FirstRunScreen(openPages: (List<String>) -> Unit) {
     BackHandler(enabled = st.screen == Screen.SETUP && st.choosingRole == null) { if (step > 0) step-- }
 
     // No top strip here: there is nowhere else to go yet. The third screen starts higher, for its cards.
-    Spacer(Modifier.height(if (step == 2) 28.dp else 84.dp))
-    Column(
-        Modifier.weight(1f).fillMaxWidth(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(
-            Modifier.semantics { contentDescription = "Step ${step + 1} of $steps" },
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+    Spacer(Modifier.height(if (step == 2) Dims.sizeMargin else Dims.sizeStrip))
+    // Centred in the room above the footer; at Large text it scrolls instead of cutting anything
+    // off, and the footer with Next stays where it is.
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            repeat(steps) { i ->
-                Box(Modifier.size(10.dp).background(if (i == step) Ink.strong else Color.White.copy(alpha = 0.45f), CircleShape))
-            }
-        }
-        // Room between the dots, the question and the answers, so each reads as its own line (his canvas note, 20 Dec).
-        Spacer(Modifier.height(32.dp))
-        BasicText(
-            when (step) {
-                0 -> "Which side is the steering wheel on?"
-                1 -> "Which phone do you plug in?"
-                else -> "Finish setting up"
-            },
-            style = ts(40, FontWeight.Medium, Ink.strong),
-            maxLines = 1,
-        )
-        Spacer(Modifier.height(if (step == 2) 56.dp else 60.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            when (step) {
-                0 -> {
-                    Answer("Left", !right, { right = false }) { Dashboard(wheelOnRight = false, selected = it) }
-                    Answer("Right", right, { right = true }) { Dashboard(wheelOnRight = true, selected = it) }
-                }
+            StepDots(steps, step)
+            // Room between the dots, the question and the answers, so each reads as its own line (his canvas note, 20 Dec).
+            Spacer(Modifier.height(Dims.space32))
+            BasicText(
+                when (step) {
+                    0 -> "Which side is the steering wheel on?"
+                    1 -> "Which phone do you plug in?"
+                    else -> "Finish setting up"
+                },
+                style = text(TypeScale.display, Palette.inkStrong, FontWeight.Medium).copy(textAlign = TextAlign.Center),
+                maxLines = 2,
+            )
+            Spacer(Modifier.height(if (step == 2) FINISH_GAP else Dims.space60))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dims.space20)) {
+                when (step) {
+                    0 -> {
+                        Answer("Left", !right, { right = false }) { Dashboard(wheelOnRight = false, selected = it) }
+                        Answer("Right", right, { right = true }) { Dashboard(wheelOnRight = true, selected = it) }
+                    }
 
-                1 -> {
-                    Answer("iPhone", phone == "iphone", { phone = "iphone" }) { PhonePicture(Glyphs.PHONE, it) }
-                    Answer("Android", phone == "android", { phone = "android" }) { PhonePicture(Glyphs.PHONE, it) }
-                    Answer("Both or not sure", phone == "both", { phone = "both" }) { PhonePicture(Glyphs.PHONES, it) }
-                }
+                    1 -> {
+                        Answer("iPhone", phone == "iphone", { phone = "iphone" }) { PhonePicture(Glyphs.PHONE, it) }
+                        Answer("Android", phone == "android", { phone = "android" }) { PhonePicture(Glyphs.PHONE, it) }
+                        Answer("Both or not sure", phone == "both", { phone = "both" }) { PhonePicture(Glyphs.PHONES, it) }
+                    }
 
-                else -> offer.forEach { f -> FinishCard(f, on[f] == true) { on[f] = it } }
+                    else -> offer.forEach { f -> FinishCard(f, on[f] == true) { on[f] = it } }
+                }
             }
         }
     }
-    Row(Modifier.fillMaxWidth().height(76.dp), verticalAlignment = Alignment.CenterVertically) {
-        // A flat key, not a button: it leaves the question rather than answering it.
-        val leave = if (step == 0) "Skip set-up" else "Back"
-        Row(
-            Modifier
-                .offset(x = (-20).dp)
-                .height(76.dp)
-                .tap(leave) { if (step == 0) finish() else step-- }
-                .padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (step > 0) Glyph(Glyphs.RETURN, 22.dp, Ink.sec, stroke = 2.2f)
-            BasicText(leave, style = ts(24, FontWeight.Medium), maxLines = 1)
-        }
+    Row(Modifier.fillMaxWidth().height(Dims.sizeTouch), verticalAlignment = Alignment.CenterVertically) {
+        // A flat key, not a button: it leaves the question rather than answering it. Pulled out by its
+        // own padding, so its glyph lines up with the screen's margin.
+        FlatKey(
+            if (step == 0) Glyphs.NEXT else Glyphs.RETURN,
+            if (step == 0) "Skip set-up" else "Back",
+            Modifier.offset(x = -Dims.space20),
+            size = FlatKeySize.Touch,
+        ) { if (step == 0) finish() else step-- }
         Spacer(Modifier.weight(1f))
-        SetupButton(if (step < steps - 1) "Next" else "Done") {
+        PrimaryButton(if (step < steps - 1) "Next" else "Done", size = ButtonSize.Page) {
             when (step) {
                 0 -> {
                     p.driverRight = right
@@ -195,6 +189,24 @@ fun ColumnScope.FirstRunScreen(openPages: (List<String>) -> Unit) {
     }
 }
 
+/**
+ * The gap above the third screen's cards: 48, not the 60 of the questions, so the screen fits 600 at
+ * Medium (see Dims.sizeFinishCardMinH). No space token is 48.
+ */
+private val FINISH_GAP = 48.dp
+
+/** The tick in the corner of the chosen answer. No token. */
+private val ANSWER_TICK = 30.dp
+
+/** The phone picture on the second question's answers. No token. */
+private val PHONE_PICTURE = 100.dp
+
+/** The dashboard picture on the first question's answers, 200 x 120 grid drawn at 160 x 96. No token. */
+private val DASHBOARD_W = 160.dp
+private val DASHBOARD_H = 96.dp
+
+private val HAIRLINE = 1.dp
+
 /** Android's own pages the first run can open, one at a time (see MainActivity.nextSetupPage). */
 const val PAGE_HOME = "home"
 const val PAGE_MUSIC = "music"
@@ -213,39 +225,43 @@ private enum class Finish(val title: String, val detail: String, val icon: Strin
  */
 @Composable
 private fun RowScope.FinishCard(f: Finish, on: Boolean, onChange: (Boolean) -> Unit) {
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(Dims.radius4)
     Box(
         Modifier
             .weight(1f)
             // Grows if a title wraps (Large text), so the switch is never cut off.
-            .heightIn(min = 296.dp)
+            .heightIn(min = Dims.sizeFinishCardMinH)
             .clip(shape)
-            .background(Color.White.copy(alpha = if (on) 0.07f else 0.04f))
-            .border(1.dp, Color.White.copy(alpha = if (on) 0.18f else 0.10f), shape)
+            .background(if (on) Palette.cardFillOn else Palette.cardFillOff)
+            .border(HAIRLINE, if (on) Palette.cardBorderOn else Palette.cardBorder, shape)
             .tap("${f.title}, ${if (on) "on" else "off"}", role = Role.Switch) { onChange(!on) },
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.padding(horizontal = Dims.space16, vertical = Dims.space14),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(Dims.space8),
         ) {
-            Glyph(f.icon, 64.dp, if (on) Ink.soft else Ink.sec, stroke = 1.4f)
+            Glyph(f.icon, Dims.space64, if (on) Palette.inkSoft else Palette.inkSec, stroke = 1.4f)
             BasicText(
                 f.title,
-                style = ts(26, FontWeight.Medium, if (on) Ink.bright else Ink.text).copy(textAlign = TextAlign.Center),
+                style = text(TypeScale.title, if (on) Palette.inkBright else Palette.inkText).copy(textAlign = TextAlign.Center),
                 maxLines = 2,
             )
             // One sentence under the title: the title alone does not say what it does (his note, 20 Dec).
             BasicText(
                 f.detail,
-                style = ts(20, color = Ink.sec).copy(textAlign = TextAlign.Center),
-                maxLines = 2,
+                style = text(TypeScale.body, Palette.inkSec).copy(textAlign = TextAlign.Center),
+                maxLines = 3,
             )
-            Toggle(on, onChange)
+            // The card says on or off itself (its title, read with the state), so the switch shows no word.
+            Switch(on, f.title, showWord = false, onChange = onChange)
         }
     }
 }
+
+/** The chosen answer's fill, lighter at the top. */
+private val AnswerChosen = Brush.verticalGradient(listOf(Palette.answerSelectedTop, Palette.answerSelectedBottom))
 
 /**
  * One answer: the whole tile is the touch target. The chosen one is lighter, with an accent bar
@@ -255,43 +271,46 @@ private fun RowScope.FinishCard(f: Finish, on: Boolean, onChange: (Boolean) -> U
 private fun RowScope.Answer(label: String, selected: Boolean, onSelect: () -> Unit, picture: @Composable (Boolean) -> Unit) {
     val p = LocalPrefs.current
     val accent = p.accent
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(Dims.radius4)
     Box(
         Modifier
             .weight(1f)
-            .height(216.dp)
+            // Grows if the label wraps (Large text).
+            .heightIn(min = Dims.sizeAnswerCardH)
             .clip(shape)
-            .background(
-                if (selected) {
-                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.15f), Color.White.copy(alpha = 0.08f)))
-                } else {
-                    SolidColor(Color.White.copy(alpha = 0.04f))
-                },
-            )
+            .then(if (selected) Modifier.background(AnswerChosen) else Modifier.background(Palette.cardFillOff))
             .drawBehind {
                 if (selected) {
-                    val bar = 4.dp.toPx()
+                    val bar = Dims.space4.toPx()
                     drawRect(accent, Offset(0f, size.height - bar), Size(size.width, bar))
                 }
             }
-            .border(1.dp, Color.White.copy(alpha = if (selected) 0.22f else 0.10f), shape)
+            .border(HAIRLINE, if (selected) Palette.answerSelectedBorder else Palette.cardBorder, shape)
             .tap(if (selected) "$label, selected" else label, role = Role.RadioButton, onClick = onSelect),
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
+        Column(
+            Modifier.padding(vertical = Dims.space16),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Dims.space22),
+        ) {
             picture(selected)
             BasicText(
                 label,
-                style = ts(30, if (selected) FontWeight.SemiBold else FontWeight.Medium, if (selected) Ink.bright else Ink.text),
-                maxLines = 1,
+                style = text(
+                    TypeScale.titleL,
+                    if (selected) Palette.inkBright else Palette.inkText,
+                    if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                ).copy(textAlign = TextAlign.Center),
+                maxLines = 2,
             )
         }
         if (selected) {
             Glyph(
                 Glyphs.CHECK,
-                30.dp,
-                Ink.bright,
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp),
+                ANSWER_TICK,
+                Palette.inkBright,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = Dims.space16, end = Dims.space16),
                 stroke = 2.4f,
             )
         }
@@ -300,7 +319,7 @@ private fun RowScope.Answer(label: String, selected: Boolean, onSelect: () -> Un
 
 @Composable
 private fun PhonePicture(glyph: String, selected: Boolean) {
-    Glyph(glyph, 100.dp, if (selected) Ink.soft else Ink.sec, stroke = 1.4f)
+    Glyph(glyph, PHONE_PICTURE, if (selected) Palette.inkSoft else Palette.inkSec, stroke = 1.4f)
 }
 
 private const val DASH_OUTLINE = "M8 66 Q100 48 192 66 V104 Q100 96 8 104 Z"
@@ -314,13 +333,13 @@ private const val DASH_ARROW = "M150 24 H56 M72 12 L56 24 L72 36"
  */
 @Composable
 private fun Dashboard(wheelOnRight: Boolean, selected: Boolean) {
-    val line = if (selected) Ink.soft else Ink.sec
-    val strong = if (selected) Ink.bright else Ink.strong
+    val line = if (selected) Palette.inkSoft else Palette.inkSec
+    val strong = if (selected) Palette.inkBright else Palette.inkStrong
     val outline = PathCache[DASH_OUTLINE]
     val screen = PathCache[DASH_SCREEN]
     val spokes = PathCache[DASH_SPOKES]
     val arrow = PathCache[DASH_ARROW]
-    Canvas(Modifier.size(160.dp, 96.dp)) {
+    Canvas(Modifier.size(DASHBOARD_W, DASHBOARD_H)) {
         val k = size.width / 200f
         withTransform({
             if (wheelOnRight) scale(-1f, 1f, pivot = center)
@@ -332,30 +351,6 @@ private fun Dashboard(wheelOnRight: Boolean, selected: Boolean) {
             drawCircle(strong, 5f, Offset(46f, 86f), style = Stroke(4f))
             drawPath(spokes, strong, style = Stroke(4f))
             drawPath(arrow, strong, style = Stroke(5f))
-        }
-    }
-}
-
-/** The one filled button on the screen: it moves on. 64 dp tall in a 76 dp touch area. */
-@Composable
-private fun SetupButton(label: String, onClick: () -> Unit) {
-    val p = LocalPrefs.current
-    val accent = p.accent
-    val night = Night.on
-    val shape = RoundedCornerShape(4.dp)
-    val band = AccentFill.sheetButton(accent, night)
-    val text = AccentFill.label(accent, night, if (night) Ink.strong else Color.White)
-    Box(Modifier.height(76.dp).tap(label, onClick = onClick), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .height(64.dp)
-                .widthIn(min = 220.dp)
-                .background(Brush.verticalGradient(listOf(band.top, band.bottom)), shape)
-                .border(1.dp, accent.mix(Color.White, 0.3f).copy(alpha = 0.6f), shape)
-                .padding(horizontal = 20.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(label, style = ts(26, FontWeight.SemiBold, text), maxLines = 1)
         }
     }
 }

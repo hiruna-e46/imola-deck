@@ -16,14 +16,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -45,11 +42,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.hiruna_e46.imoladeck.AppEntry
 import io.github.hiruna_e46.imoladeck.AppRepo
-import io.github.hiruna_e46.imoladeck.SELF_SETTINGS
 import io.github.hiruna_e46.imoladeck.UnitData
+import io.github.hiruna_e46.imoladeck.ui.theme.Dims
+import io.github.hiruna_e46.imoladeck.ui.theme.Durations
+import io.github.hiruna_e46.imoladeck.ui.theme.Palette
+import io.github.hiruna_e46.imoladeck.ui.theme.TypeScale
 
 enum class Screen { HOME, APPS, SETTINGS, CAR, SETUP, NOW }
 
@@ -58,6 +57,8 @@ enum class Sheet {
     DEFAULT_HOME,
     RESET,
     ABOUT,
+
+    // TODO(WP4): LICENCES is never opened (About shows the licences); delete it once SettingsScreen stops naming it.
     LICENCES,
     PICK_CARPLAY,
     PICK_RADIO,
@@ -93,7 +94,7 @@ class LauncherState {
     /**
      * What is being opened: a Home tile's role or an All apps row's key, from the tap until Imola
      * Deck leaves the screen (MainActivity.onPause). [openingShown] turns on if that takes longer
-     * than [OPENING_SHOW_MS], so a fast app never flashes "Opening…".
+     * than [Durations.durationOpeningShow], so a fast app never flashes "Opening…".
      */
     var opening by mutableStateOf<String?>(null)
     var openingLabel = ""
@@ -112,14 +113,14 @@ class LauncherState {
     /** True while [key] has been opening for long enough to say so. */
     fun showsOpening(key: String): Boolean = opening == key && openingShown
 
-    /** A short note at the bottom of the launcher ("Video didn't open…"). [noteSerial] restarts its timer. */
-    var note by mutableStateOf<String?>(null)
-    var noteSerial by mutableIntStateOf(0)
+    /**
+     * The message band on the bottom edge of the screen: the one place the launcher, Settings and
+     * My car show a short message ("Video didn't open…"). MainActivity hosts it once.
+     */
+    val messages = MessageBandState()
 
-    fun say(text: String) {
-        note = text
-        noteSerial++
-    }
+    /** Shows [text] in the message band for 5 s (a touch closes it sooner). Every message uses INFO. */
+    fun say(text: String, glyph: String = Glyphs.INFO) = messages.say(text, glyph)
 
     /** Android pages still to open after the first run's Done, one each time Imola Deck is back in front. */
     val setupPages = mutableListOf<String>()
@@ -175,7 +176,10 @@ class LauncherState {
     /** True while the Quick controls sheet is open over the launcher. */
     var quick by mutableStateOf(false)
 
-    /** Set to open Settings on its Unit tab (the bar's Quick controls can ask for that). */
+    /**
+     * True while Settings shows its Unit tab, so Settings comes back on the tab it was left on. Its
+     * own tab switch sets it; Back and an Open Settings from the bar's Quick controls clear it.
+     */
     var settingsUnitTab by mutableStateOf(false)
 }
 
@@ -183,12 +187,6 @@ class LauncherState {
 object Typing {
     var active by mutableStateOf(false)
 }
-
-/** How long an app may take to come up before its tile or row says "Opening…" (see LauncherState.opening). */
-const val OPENING_SHOW_MS = 700L
-
-/** How long after the tap an app counts as not having opened at all. */
-const val OPENING_GIVE_UP_MS = 10_000L
 
 val LocalLauncher = staticCompositionLocalOf<LauncherState> { error("LauncherState not provided") }
 
@@ -202,6 +200,9 @@ fun roleLabel(chosen: String, apps: List<AppEntry>, key: String): String? {
     val entry = if (chosen.isNotBlank()) apps.firstOrNull { it.pkg == chosen } else AppRepo.guess(apps, key)
     return entry?.label
 }
+
+/** Home's narrow column (Radio or Music above All apps). Layout geometry, no token. */
+private val HOME_COLUMN_W = 214.dp
 
 /** Android's Bluetooth app, whose session carries the phone's music. It has no screen to open. */
 const val BLUETOOTH_PKG = "com.android.bluetooth"
@@ -217,12 +218,17 @@ fun ColumnScope.HomeScreen() {
     val st = LocalLauncher.current
     val p = LocalPrefs.current
     val ctx = LocalContext.current
-    val gap = 24.dp
+    val gap = Dims.space24
     val music = UnitData.music.takeIf { p.musicCard }
     TopStrip(Screen.HOME)
     val column: @Composable () -> Unit = {
-        Column(Modifier.width(214.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
-            Crossfade(music != null, Modifier.weight(1f).fillMaxWidth(), animationSpec = tween(300), label = "music") { playing ->
+        Column(Modifier.width(HOME_COLUMN_W).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
+            Crossfade(
+                music != null,
+                Modifier.weight(1f).fillMaxWidth(),
+                animationSpec = tween(Durations.durationMedium2),
+                label = "music",
+            ) { playing ->
                 if (playing) {
                     // The card opens Imola Deck's own Now playing screen for every source; the app that
                     // is playing can be opened from there, if it has a screen of its own.
@@ -254,46 +260,45 @@ fun ColumnScope.HomeScreen() {
                 st.startOpening("carplay", phoneShort(p))
             }
         }) {
-            val line = 36.dp
+            val line = Dims.phoneTileStatusH
             Column(
-                Modifier.weight(1f).fillMaxWidth().padding(20.dp),
+                Modifier.weight(1f).fillMaxWidth().padding(Dims.space20),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(Dims.space22, Alignment.CenterVertically),
             ) {
                 val connected = UnitData.carplayConnected
                 // A spacer as tall as the status line keeps the ring in the middle of the card.
                 Spacer(Modifier.height(line))
-                ChromeRing(phoneGlyph(p), 176.dp, 65.dp, lit = true)
-                Box(Modifier.height(line), contentAlignment = Alignment.Center) {
-                    BasicText(
+                ChromeRing(phoneGlyph(p), Dims.sizeRingHero, Dims.ringGlyphHero, lit = true)
+                Box(Modifier.heightIn(min = line), contentAlignment = Alignment.Center) {
+                    if (st.showsOpening("carplay")) {
+                        OpeningIndicator(spinner = false)
+                    } else {
                         // Only CarPlay reports its connection, so only an iPhone tile can say "Not connected",
                         // and only on a unit that has ever reported it: with no report the line stays empty.
-                        if (st.showsOpening("carplay")) {
-                            "Opening…"
-                        } else if (connected) {
-                            "Connected · ${UnitData.phoneName}"
-                        } else if (p.phoneType == "iphone" &&
-                            p.seenPhone
-                        ) {
-                            "Not connected"
-                        } else {
-                            ""
-                        },
-                        style = ts(
-                            22,
-                            if (connected) FontWeight.Medium else FontWeight.Normal,
-                            if (connected) Ink.text else Ink.sec,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                        val status = when {
+                            connected -> "Connected · ${UnitData.phoneName}"
+                            p.phoneType == "iphone" && p.seenPhone -> "Not connected"
+                            else -> ""
+                        }
+                        BasicText(
+                            status,
+                            style = text(
+                                TypeScale.body,
+                                if (connected) Palette.inkText else Palette.inkSec,
+                                if (connected) FontWeight.Medium else FontWeight.Normal,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
     }
     val car: @Composable RowScope.() -> Unit = { MyCarTile() }
     Row(
-        Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp),
+        Modifier.weight(1f).fillMaxWidth().padding(top = Dims.space10),
         horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
         if (p.driverRight) {
@@ -333,16 +338,12 @@ private fun ColumnScope.SmallTile(label: String, icon: String, ringAnchor: Boole
                 },
             ) {
                 // Opening: the ring's arc lights up and a line says so, until the app is in front.
-                ChromeRing(icon, 104.dp, 40.dp, lit = opening)
+                ChromeRing(icon, Dims.sizeRingTile, Dims.ringGlyphTile, lit = opening)
             }
             if (opening) {
-                // In the 30 dp left under the centred ring, so the ring never moves.
-                BasicText(
-                    "Opening…",
-                    style = ts(20, FontWeight.Medium, Ink.strong),
-                    maxLines = 1,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp),
-                )
+                // In the room left under the centred ring, so the ring never moves (the word may
+                // touch the bezel at 24: an open item in the design system).
+                OpeningIndicator(Modifier.align(Alignment.BottomCenter).padding(bottom = Dims.space2), spinner = false)
             }
         }
     }
@@ -362,51 +363,40 @@ private fun MusicTile(onOpen: () -> Unit) {
                 val img = remember(art) { art.asImageBitmap() }
                 Image(img, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
             } else {
-                Box(Modifier.matchParentSize().background(Color(0xFF262930)), contentAlignment = Alignment.TopCenter) {
-                    Glyph(Glyphs.NOTE, 64.dp, Ink.muted, modifier = Modifier.padding(top = 26.dp), stroke = 1.4f)
+                Box(Modifier.matchParentSize().background(Palette.surfaceMusicPlaceholder), contentAlignment = Alignment.TopCenter) {
+                    Glyph(Glyphs.NOTE, Dims.musicTileNote, Palette.inkMuted, modifier = Modifier.padding(top = Dims.space26), stroke = 1.4f)
                 }
             }
-            Box(
-                Modifier.matchParentSize().background(
-                    Brush.verticalGradient(0f to Color(0x1A000000), 0.45f to Color(0x8C000000), 1f to Color(0xE0000000)),
-                ),
-            )
+            Box(Modifier.matchParentSize().background(MusicFade))
             // Two kinds of target. The whole card above the keys opens Now playing, not
             // only the lines of text. The keys look 48 dp, but each one's touch area is a third of
             // the card wide and 76 dp tall; that row is drawn last, so it wins where the two meet.
             Column(
                 Modifier.fillMaxSize().tap("Now playing: ${m.title}, ${m.artist}", onClick = onOpen)
-                    .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 64.dp),
+                    .padding(start = Dims.space12, end = Dims.space12, top = Dims.space12, bottom = Dims.space64),
                 verticalArrangement = Arrangement.Bottom,
             ) {
-                // Read at a glance while driving, so at least 20 px at every Text size.
+                // Primary text, read at a glance while driving: one line, so the artist fits above the keys at Large.
                 BasicText(
                     m.title,
-                    style = ts(22, FontWeight.SemiBold, Ink.strong).copy(lineHeight = (TextScale.scaled(22) + 4f).sp),
-                    // Two lines of title and the artist don't fit above the keys at Large.
-                    maxLines = if (LocalPrefs.current.largeText && m.artist.isNotEmpty()) 1 else 2,
+                    style = text(TypeScale.title, Palette.inkStrong, FontWeight.SemiBold),
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (m.artist.isNotEmpty()) {
                     BasicText(
                         m.artist,
-                        style = ts(20, color = Ink.soft),
+                        style = text(TypeScale.body, Palette.inkSoft),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
+                        modifier = Modifier.padding(top = Dims.space2),
                     )
                 }
             }
-            Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(76.dp)) {
-                MediaKey(Glyphs.PREV, "Previous track", Modifier.weight(1f).fillMaxHeight()) { UnitData.prev() }
-                MediaKey(
-                    if (m.playing) Glyphs.PAUSE else Glyphs.PLAY,
-                    if (m.playing) "Pause" else "Play",
-                    Modifier.weight(1f).fillMaxHeight(),
-                ) {
-                    UnitData.playPause()
-                }
-                MediaKey(Glyphs.NEXT, "Next track", Modifier.weight(1f).fillMaxHeight()) { UnitData.next() }
+            Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(Dims.sizeTouch)) {
+                CardKey(Glyphs.PREV, "Previous track") { UnitData.prev() }
+                CardKey(if (m.playing) Glyphs.PAUSE else Glyphs.PLAY, if (m.playing) "Pause" else "Play") { UnitData.playPause() }
+                CardKey(Glyphs.NEXT, "Next track") { UnitData.next() }
             }
         }
     }
@@ -414,12 +404,13 @@ private fun MusicTile(onOpen: () -> Unit) {
     TabbedPanel("Music", Glyphs.NOTE, primary = false, modifier = Modifier.fillMaxSize(), kind = TitleKind.SMALL_TILE, content = body)
 }
 
+/** The fade over the Music card's cover, so its text and keys read on any picture. */
+private val MusicFade = Brush.verticalGradient(0f to Palette.scrimMusic0, 0.45f to Palette.scrimMusic1, 1f to Palette.scrimMusic2)
+
+/** One of the Music card's three keys: a third of the card wide, 76 tall, its glyph 22 above the bottom edge. */
 @Composable
-private fun MediaKey(icon: String, label: String, modifier: Modifier, onClick: () -> Unit) {
-    // The glyph stays where the 48 dp key drew it: centred 36 dp above the card's bottom edge.
-    Box(modifier.tap(label, onClick = onClick), contentAlignment = Alignment.BottomCenter) {
-        Box(Modifier.padding(bottom = 22.dp)) { Glyph(icon, 28.dp, Ink.bright, fill = true) }
-    }
+private fun RowScope.CardKey(icon: String, label: String, onClick: () -> Unit) {
+    MediaKey(icon, label, Modifier.weight(1f).fillMaxHeight(), Dims.mediaKeysGlyphCard, Palette.inkBright, onCard = true, onClick = onClick)
 }
 
 /**
@@ -432,60 +423,26 @@ fun RoleChooser(role: String) {
     val st = LocalLauncher.current
     val p = LocalPrefs.current
     val ctx = LocalContext.current
-    val apps = remember(st.apps) { st.apps.filter { it.pkg != SELF_SETTINGS } }
-    Box(
-        Modifier.fillMaxSize().background(Color(0xCC000000)).tapGuard().tap("Close") { st.choosingRole = null },
-        contentAlignment = Alignment.Center,
-    ) {
-        val iphone = p.phoneType == "iphone"
-        val radio = role == "radio"
-        TabbedPanel(
-            when {
-                radio -> "Radio didn’t open"
-                iphone -> "Choose the CarPlay app"
-                else -> "Choose the phone app"
-            },
-            if (radio) Glyphs.RADIO else phoneGlyph(p),
-            primary = false,
-            solid = true,
-            modifier = Modifier.width(640.dp).height(470.dp).swallowTaps(),
-        ) {
-            BasicText(
-                when {
-                    radio -> "The radio app isn’t on this unit any more, or was renamed. Pick the app the Radio tile opens."
-                    iphone -> "The CarPlay app isn’t installed or was renamed. Pick the app that runs CarPlay on this unit."
-                    else -> "Pick the app on this unit that connects your phone. It is asked once; change it in Settings › Apps."
-                },
-                style = ts(20, color = Ink.sec),
-                modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 10.dp),
-            )
-            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                items(apps, key = { it.key }) { app ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(76.dp)
-                            .tap(app.label) {
-                                if (radio) p.radioPkg = app.pkg else p.carplayPkg = app.pkg
-                                st.choosingRole = null
-                                if (AppRepo.launch(ctx, app.pkg, app.cls)) st.startOpening(role, app.label)
-                            }
-                            .padding(horizontal = 22.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    ) {
-                        AppFace(app, 52.dp)
-                        BasicText(
-                            app.label,
-                            style = ts(24, FontWeight.Medium),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Glyph(Glyphs.CHEVRON, 22.dp, Ink.muted, stroke = 2f)
-                    }
-                }
-            }
-        }
+    val iphone = p.phoneType == "iphone"
+    val radio = role == "radio"
+    AppChooser(
+        title = when {
+            radio -> "Radio didn’t open"
+            iphone -> "Choose the CarPlay app"
+            else -> "Choose the phone app"
+        },
+        glyph = if (radio) Glyphs.RADIO else phoneGlyph(p),
+        apps = st.apps,
+        kind = ChooserKind.Role,
+        intro = when {
+            radio -> "The radio app isn’t on this unit any more, or was renamed. Pick the app the Radio tile opens."
+            iphone -> "The CarPlay app isn’t installed or was renamed. Pick the app that runs CarPlay on this unit."
+            else -> "Pick the app on this unit that connects your phone. It is asked once; change it in Settings › Apps."
+        },
+        onDismiss = { st.choosingRole = null },
+    ) { app ->
+        if (radio) p.radioPkg = app.pkg else p.carplayPkg = app.pkg
+        st.choosingRole = null
+        if (AppRepo.launch(ctx, app.pkg, app.cls)) st.startOpening(role, app.label)
     }
 }
