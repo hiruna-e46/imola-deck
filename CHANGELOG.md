@@ -70,6 +70,7 @@ This will be 0.2.0, the first public release.
   of a notification. A log can still hold your phone's name or a song title: read it before you
   share it.
 - When you opened each app from Imola Deck, for most used, stays on the unit: 30 days at most,
-  never in the health log or a saved report.
+  in a file of its own. The launch history is not in the health log or a saved report; the
+  health log notes only an app that failed to open.
 
 See [PRIVACY.md](PRIVACY.md).

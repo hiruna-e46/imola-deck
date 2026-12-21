@@ -16,11 +16,29 @@ import kotlin.reflect.KProperty
 class Prefs(context: Context) {
     private val sp: SharedPreferences = context.getSharedPreferences("imola_deck", Context.MODE_PRIVATE)
 
-    // Before any setting is read: settings that were taken out are removed from the store, once.
+    /**
+     * The launch history ([appLaunches]) has a file of its own. It changes on every launch and is
+     * the largest thing saved, so in the settings file it made every setting change and every launch
+     * write the lot out again, and Android 9 waits for those writes as the launcher goes behind the
+     * app just opened.
+     */
+    private val usage: SharedPreferences = context.getSharedPreferences(USAGE_FILE, Context.MODE_PRIVATE)
+
+    // Before any setting is read, once per store version: settings that were taken out are removed,
+    // and those that moved to the usage file are copied there first.
     init {
-        val gone = PrefsCleanup.keysToRemove(sp.getInt(PrefsCleanup.VERSION_KEY, 0), sp.all.keys)
+        val version = sp.getInt(PrefsCleanup.VERSION_KEY, 0)
+        val keys = sp.all.keys
+        val gone = PrefsCleanup.keysToRemove(version, keys)
         if (gone != null) {
-            sp.edit().apply { gone.forEach { remove(it) } }.putInt(PrefsCleanup.VERSION_KEY, PrefsCleanup.VERSION).apply()
+            val moved = PrefsCleanup.keysToMove(version, keys)
+            if (moved.isNotEmpty()) {
+                val copy = usage.edit()
+                moved.forEach { k -> if (!usage.contains(k)) (sp.all[k] as? String)?.let { copy.putString(k, it) } }
+                // Written now, not later, so the history is never in neither file.
+                copy.commit()
+            }
+            sp.edit().apply { (gone + moved).forEach { remove(it) } }.putInt(PrefsCleanup.VERSION_KEY, PrefsCleanup.VERSION).apply()
         }
     }
 
@@ -83,15 +101,16 @@ class Prefs(context: Context) {
 
     /**
      * Apps opened from Imola Deck, for "your 5 most used" in All apps: one line per launch, newest
-     * last (see AppUsage). The driver's own usage, so it is not logged (unlike the other settings,
-     * its setter writes no HealthLog line) and not observed by the screens: All apps reads it once
-     * each time it is opened, so nothing reorders while it is on screen.
+     * last (see AppUsage), kept in the usage file, not with the settings. The driver's own usage, so
+     * it is not logged (unlike the other settings, its setter writes no HealthLog line) and not
+     * observed by the screens: All apps reads it once each time it is opened, so nothing reorders
+     * while it is on screen.
      */
     var appLaunches: String
-        get() = sp.getString(KEY_APP_LAUNCHES, "") ?: ""
+        get() = usage.getString(KEY_APP_LAUNCHES, "") ?: ""
         set(value) {
             // HealthLog.loggable also skips "app_launch…" keys, should this ever become an observed pref.
-            sp.edit().putString(KEY_APP_LAUNCHES, value).apply()
+            usage.edit().putString(KEY_APP_LAUNCHES, value).apply()
         }
 
     // My car tile: two lines of the owner's own text and their own photo (see CarPhoto).
@@ -141,8 +160,9 @@ class Prefs(context: Context) {
     val largeText: Boolean get() = cardTitle == "large"
 
     /**
-     * Every setting back to its default, except the My car photo and text, the first-run answers and
-     * the apps opened so far (the most used apps in All apps, like the photo, are the driver's own).
+     * Every setting back to its default, except the My car photo and text and the first-run answers.
+     * The apps opened so far (the most used apps in All apps, like the photo, are the driver's own)
+     * are in the usage file, which this leaves alone.
      */
     fun resetAll() {
         val keep = setOf(
@@ -150,7 +170,7 @@ class Prefs(context: Context) {
             "last_autostart_bootcount", "last_autostart_elapsed", "last_alive_elapsed", "last_alive_uptime",
             "last_screen_off_elapsed", "driver_seeded", "day_brightness", "driver_right", "phone_type", "first_run_done",
             "bar_wanted", "bar_hide", "seen_speed", "seen_phone", "seen_lights", "signal_starts",
-            KEY_APP_LAUNCHES, PrefsCleanup.VERSION_KEY,
+            PrefsCleanup.VERSION_KEY,
         )
         sp.edit().apply { sp.all.keys.filter { it !in keep }.forEach { remove(it) } }.apply()
         resetters.forEach { it() }
@@ -159,6 +179,9 @@ class Prefs(context: Context) {
     companion object {
         /** The launch history's key. Starts with "app_launch", the prefix the health log is to leave out. */
         const val KEY_APP_LAUNCHES = "app_launches"
+
+        /** The file the launch history is kept in, apart from the settings ("imola_deck"). */
+        const val USAGE_FILE = "imola_deck_usage"
 
         @Volatile private var shared: Prefs? = null
 
@@ -217,7 +240,7 @@ internal val DEFAULT_ACCENT_ARGB: Int = 0xFFE8261C.toInt()
  */
 internal object PrefsCleanup {
     const val VERSION_KEY = "prefs_version"
-    const val VERSION = 2
+    const val VERSION = 3
 
     /**
      * The keys each version took out. 2 (Dec 2026): the hidden title sheen switch (`gloss`) and the
@@ -228,9 +251,20 @@ internal object PrefsCleanup {
         2 to listOf("gloss", "nav_pkg", "app_pins", "app_hidden", "app_names"),
     )
 
+    /** The keys each version moved to the usage file ([Prefs.USAGE_FILE]). 3 (Dec 2026): the launch history. */
+    private val MOVED = mapOf(
+        3 to listOf(Prefs.KEY_APP_LAUNCHES),
+    )
+
     /** The keys of [keys] to remove from a store at [version]; null when it is up to date. */
     fun keysToRemove(version: Int, keys: Set<String>): Set<String>? {
         if (version >= VERSION) return null
         return REMOVED.filterKeys { it > version }.values.flatten().filterTo(HashSet()) { it in keys }
+    }
+
+    /** The keys of [keys] to copy to the usage file, then remove, from a store at [version]. */
+    fun keysToMove(version: Int, keys: Set<String>): Set<String> {
+        if (version >= VERSION) return emptySet()
+        return MOVED.filterKeys { it > version }.values.flatten().filterTo(HashSet()) { it in keys }
     }
 }

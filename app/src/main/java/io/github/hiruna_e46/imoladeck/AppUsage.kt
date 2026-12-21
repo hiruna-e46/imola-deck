@@ -7,8 +7,8 @@ import java.util.Locale
  * "Your 5 most used" at the top of All apps: the apps opened most often from Imola Deck itself in
  * the last 30 days, ties going to the one opened most recently. Imola Deck counts its own launches
  * (no usage-access permission): each launch is one line, "package/class<TAB>epoch millis", newest
- * last, all in one setting ([Prefs.appLaunches]). That setting is the driver's own usage, so it is
- * kept out of the health log, the Unit report and every export.
+ * last, all in one entry of a file of its own ([Prefs.appLaunches]). That entry is the driver's own
+ * usage, so it is kept out of the health log, the Unit report and every export.
  *
  * The clock. A head unit can start with a wrong date until it gets the time (often years behind),
  * and the time can be set back. So:
@@ -31,8 +31,11 @@ object AppUsage {
     /** A launch this far ahead of the clock still counts, as made now. */
     const val FUTURE_SLACK_MS = 24L * 60 * 60 * 1000
 
-    /** At most this many launches are kept; the earliest recorded go first. */
-    const val MAX_LINES = 500
+    /**
+     * At most this many launches are kept; the earliest recorded go first. About 14 KB, written on
+     * each launch: plenty to rank five apps, small enough to save quickly as the app opens.
+     */
+    const val MAX_LINES = 200
 
     /** How many apps "your 5 most used" holds. */
     const val TOP = 5
