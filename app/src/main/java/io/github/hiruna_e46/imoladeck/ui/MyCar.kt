@@ -375,9 +375,9 @@ fun ColumnScope.CarEditor() {
                 }
                 Spacer(Modifier.height(Dims.space8))
                 SectionHeading("Photo")
-                // The one filled button picks the photo; the other ways and Remove sit on the line
-                // below, so the row never runs out of room at Large text.
-                PrimaryButton("Choose photo", size = ButtonSize.Page, glyph = Glyphs.GALLERY) {
+                // A secondary button picks the photo (Done is the one primary); the other ways and
+                // Remove sit on the line below, so the row never runs out of room at Large text.
+                SecondaryButton("Choose photo", size = ButtonSize.Page, glyph = Glyphs.GALLERY) {
                     photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dims.space12)) {

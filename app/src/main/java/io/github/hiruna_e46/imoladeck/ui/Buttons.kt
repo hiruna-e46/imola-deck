@@ -33,14 +33,15 @@ import io.github.hiruna_e46.imoladeck.ui.theme.Dims
 import io.github.hiruna_e46.imoladeck.ui.theme.Palette
 import io.github.hiruna_e46.imoladeck.ui.theme.TypeScale
 
-// The button family of the design system (PrimaryButton and FlatKey pages): primary = the one
-// filled accent button that moves the driver on; tertiary = FlatKey, a word with its glyph and no
-// face. (Secondary, NeutralButton, is parked.) Every one sits in a 76 dp touch area.
+// The button family of the design system (PrimaryButton, NeutralButton and FlatKey pages):
+// primary = the one filled accent button that moves the driver on; secondary = SecondaryButton, a
+// faint white face with a 1 dp edge, for an action that matters but does not move on; tertiary =
+// FlatKey, a word with its glyph and no face. Every one sits in a 76 dp touch area.
 
 /** The 1 dp outline of a filled button. */
 private val BORDER = 1.dp
 
-/** The glyph inside a PrimaryButton, in the label's colour. */
+/** The glyph inside a PrimaryButton (in the label's colour) or a SecondaryButton (in ink-soft). */
 private val PRIMARY_GLYPH = 24.dp
 
 /** Stroke of the glyphs on keys, a little heavier than the 1.8 default so they hold at 22 to 24. */
@@ -91,6 +92,47 @@ fun PrimaryButton(
             if (glyph != null && !trailing) Glyph(glyph, PRIMARY_GLYPH, ink, stroke = KEY_STROKE)
             BasicText(label, style = style, maxLines = 1)
             if (glyph != null && trailing) Glyph(glyph, PRIMARY_GLYPH, ink, stroke = KEY_STROKE)
+        }
+    }
+}
+
+/** The secondary button's face: white 7% to 3%, top to bottom. The same in day and night. */
+private val SecondaryFace = Brush.verticalGradient(listOf(Palette.buttonFlatTop, Palette.buttonFlatBottom))
+
+/**
+ * The secondary button (the design system's NeutralButton look): a faint white face with a 1 dp
+ * white edge and an ink-text Medium label, for an action that matters on the screen but is not the
+ * one that moves the driver on (the My car editor's Choose photo, beside Done). Drawn [size] tall at
+ * radius 4, at least 140 wide, inside a 76 dp touch area; the press dims it to 0.78. [glyph], when
+ * given, is drawn in ink-soft, before the label or, with [trailing], after it.
+ */
+@Composable
+fun SecondaryButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    size: ButtonSize = ButtonSize.Sheet,
+    glyph: String? = null,
+    trailing: Boolean = false,
+    a11y: String = label,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(Dims.radius4)
+    val glyphInk = Palette.inkSoft
+    val style = text(if (size == ButtonSize.Page) TypeScale.bodyL else TypeScale.body, Palette.inkText, FontWeight.Medium)
+    Box(modifier.heightIn(min = Dims.sizeTouch).tap(a11y, onClick = onClick), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier
+                .height(size.height)
+                .widthIn(min = Dims.sizeButtonMinW)
+                .background(SecondaryFace, shape)
+                .border(BORDER, Palette.buttonFlatBorder, shape)
+                .padding(horizontal = Dims.space24),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dims.space10, Alignment.CenterHorizontally),
+        ) {
+            if (glyph != null && !trailing) Glyph(glyph, PRIMARY_GLYPH, glyphInk, stroke = KEY_STROKE, fill = glyph in Glyphs.FILLED)
+            BasicText(label, style = style, maxLines = 1)
+            if (glyph != null && trailing) Glyph(glyph, PRIMARY_GLYPH, glyphInk, stroke = KEY_STROKE, fill = glyph in Glyphs.FILLED)
         }
     }
 }

@@ -27,7 +27,7 @@ object Palette {
     /** Secondary text: sub-labels, captions, status lines, quiet glyphs. Grey, clearly quieter than ink-text, and still at least 4.5:1 on the lightest row face (WCAG and Google's Design for Driving): day 4.95:1 on row-neutral-start #2e3136, night 4.55:1 on #26292e. Theme.kt:38 */
     val inkSec: Color get() = if (Night.on) Color(0xFF8C9097) else Color(0xFF9AA0A8)
 
-    /** Artist line, chevrons in value buttons. Theme.kt:39 */
+    /** Artist line, chevrons in value buttons, the glyph on a SecondaryButton. Theme.kt:39 */
     val inkSoft: Color get() = if (Night.on) Color(0xFF9EA2A9) else Color(0xFFC9CCD1)
 
     /** Placeholders, diagnostics text, empty-state glyphs. Theme.kt:40 */
@@ -231,13 +231,13 @@ object Palette {
     /** Text field and car photo frame border (unfocused). MyCar.kt:206,456 */
     val fieldBorder = Color(0xFF4A4F57)
 
-    /** Value button / Unit tile fill top. SettingsScreen.kt:863,1107 */
+    /** SecondaryButton face top. Buttons.kt */
     val buttonFlatTop = Color(0x12FFFFFF)
 
-    /** Value button fill bottom. SettingsScreen.kt:863 */
+    /** SecondaryButton face bottom. Buttons.kt */
     val buttonFlatBottom = Color(0x08FFFFFF)
 
-    /** Value button border, segmented outline. SettingsScreen.kt:749,864 */
+    /** SecondaryButton border (Buttons.kt), segmented outline (SettingsScreen.kt). */
     val buttonFlatBorder = Color(0x1FFFFFFF)
 
     /** Tertiary (text) button while pressed: a white 12% face in the button's shape, radius 4, so the target shows under the finger. Buttons.kt FlatKey. */
