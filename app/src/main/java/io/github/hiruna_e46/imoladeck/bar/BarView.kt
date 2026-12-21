@@ -12,14 +12,20 @@ import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
+import io.github.hiruna_e46.imoladeck.Night
 import io.github.hiruna_e46.imoladeck.Prefs
 import io.github.hiruna_e46.imoladeck.R
 import io.github.hiruna_e46.imoladeck.Radios
+import io.github.hiruna_e46.imoladeck.ui.DATE_PATTERN
 import io.github.hiruna_e46.imoladeck.ui.Glyphs
 import io.github.hiruna_e46.imoladeck.ui.PathCache
+import io.github.hiruna_e46.imoladeck.ui.theme.Dims
+import io.github.hiruna_e46.imoladeck.ui.theme.Palette
+import io.github.hiruna_e46.imoladeck.ui.theme.TypeScale
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -29,9 +35,11 @@ import java.util.TimeZone
  * The bar itself: one flat strip, drawn by hand so that it costs almost nothing while another app
  * is running. Sizes are given for a 1024 x 600 screen and scaled to others, like the launcher.
  *
- * The clock and the two status marks sit on the far side; Quick controls, Back and Home sit on the
- * driver's side, as the launcher's own strip does. A key lights its whole 112 px width when
- * pressed, and Quick controls keeps an accent underline while its sheet is open.
+ * The clock, the date and the two status marks sit on the far side; Quick controls, Back and Home
+ * sit on the driver's side. A key lights its whole 112 px width when pressed, and Quick controls
+ * keeps an accent underline while its sheet is open. Its inks follow night like the launcher's (see
+ * NightWatch), also while the launcher is hidden. The launcher draws the same bar at the top of its
+ * own screens (ui/MenuBar.kt, in Compose); the key order, glyphs and names below are shared with it.
  */
 @SuppressLint("ViewConstructor")
 internal class BarView(context: Context, private val prefs: Prefs, private val onKey: (BarKey) -> Unit) : View(context) {
@@ -40,16 +48,23 @@ internal class BarView(context: Context, private val prefs: Prefs, private val o
     private val now = Date()
     private val clock24 = SimpleDateFormat("HH:mm", Locale.ENGLISH)
     private val clock12 = SimpleDateFormat("h:mm", Locale.ENGLISH)
+
+    /** The same wording as the date in the launcher's menu bar ("December 20, 2026"; see ui/dateText). */
+    private val dateFormat = SimpleDateFormat(DATE_PATTERN, Locale.ENGLISH)
     private var dividerFade: Shader? = null
     private var dividerFor = 0f
-    private val medium: Typeface? = try {
-        ResourcesCompat.getFont(context, R.font.barlow_medium)
-    } catch (_: Exception) {
-        null
-    }
+    private var dividerInk = 0
+    private val medium: Typeface? = font(context, R.font.barlow_medium)
+    private val regular: Typeface? = font(context, R.font.barlow_regular)
     private val scaled = Path()
     private val matrix = android.graphics.Matrix()
     private var pressed: BarKey? = null
+
+    /** The clock and date as last drawn, made again only when the minute (or the 12/24 h choice) changes. */
+    private var textMinute = -1L
+    private var text24 = false
+    private var timeText = ""
+    private var dateLine = ""
 
     init {
         // The bar is not something a screen reader should be told about, and Android then sends
@@ -63,6 +78,8 @@ internal class BarView(context: Context, private val prefs: Prefs, private val o
             val zone = TimeZone.getDefault()
             clock24.timeZone = zone
             clock12.timeZone = zone
+            dateFormat.timeZone = zone
+            textMinute = -1L
             invalidate()
             main.postDelayed(this, 60_000L - System.currentTimeMillis() % 60_000L + 50L)
         }
@@ -76,6 +93,7 @@ internal class BarView(context: Context, private val prefs: Prefs, private val o
         prefs.accent.toArgb(),
         prefs.clock24,
         prefs.driverRight,
+        Night.on,
         // The minute on the clock, so a wake or a corrected clock shows within two seconds.
         System.currentTimeMillis() / 60_000L,
     )
@@ -95,11 +113,10 @@ internal class BarView(context: Context, private val prefs: Prefs, private val o
     /** The same parsed glyphs the launcher draws (always on the main thread, as here). */
     private fun path(d: String): Path = PathCache[d].asAndroidPath()
 
-    /** The keys in the order they are drawn from the left, and where each begins. */
-    private fun keys(): List<BarKey> =
-        if (prefs.driverRight) listOf(BarKey.QUICK, BarKey.BACK, BarKey.HOME) else listOf(BarKey.HOME, BarKey.BACK, BarKey.QUICK)
+    /** The keys in the order they are drawn from the left. */
+    private fun keys(): List<BarKey> = barKeys(prefs.driverRight)
 
-    private fun keyW(): Float = 112f * width / 1024f
+    private fun keyW(): Float = Dims.overlayBarKeyW.value * width / 1024f
     private fun keysLeft(): Float = if (prefs.driverRight) width - keyW() * 3 else 0f
 
     override fun onDraw(c: Canvas) {
@@ -111,70 +128,102 @@ internal class BarView(context: Context, private val prefs: Prefs, private val o
 
         paint.shader = null
         paint.style = Paint.Style.FILL
-        paint.color = 0xFF0B0C0E.toInt()
+        paint.color = Palette.barBg.toArgb()
         c.drawRect(0f, 0f, w, h, paint)
-        paint.color = 0x1AFFFFFF
+        paint.color = Palette.barLine.toArgb()
         c.drawRect(0f, h - 1f, w, h, paint)
 
         // Keys.
         val kw = keyW()
         val x0 = keysLeft()
+        val keyInk = Palette.barKey.toArgb()
         keys().forEachIndexed { i, key ->
             val left = x0 + kw * i
             if (pressed == key) {
-                paint.color = 0x1FFFFFFF
+                paint.color = Palette.barPressed.toArgb()
                 c.drawRect(left, 0f, left + kw, h - 1f, paint)
             }
             if (key == BarKey.QUICK && QuickActivity.showing) {
                 paint.color = prefs.accent.toArgb()
-                c.drawRect(left, h - 3f * s, left + kw, h, paint)
+                c.drawRect(left, h - Dims.overlayBarUnderlineH.value * s, left + kw, h, paint)
             }
-            val icon = when (key) {
-                BarKey.QUICK -> Glyphs.QUICK
-                BarKey.BACK -> Glyphs.RETURN
-                BarKey.HOME -> Glyphs.HOME
-            }
-            glyph(c, icon, left + kw / 2f, h / 2f, 28f * s, 0xFFD3D6DB.toInt(), 2f, fill = key == BarKey.HOME)
+            glyph(c, key.glyph, left + kw / 2f, h / 2f, Dims.space28.value * s, keyInk, 2f, fill = key == BarKey.HOME)
         }
 
-        // Clock, divider, status marks: from the left edge for right-hand drive, mirrored for left.
-        now.time = System.currentTimeMillis()
-        val time = (if (prefs.clock24) clock24 else clock12).format(now)
-        paint.typeface = medium
-        paint.textSize = 24f * s
-        paint.color = 0xFFE6E8EB.toInt()
-        paint.fontFeatureSettings = "tnum"
-        val tw = paint.measureText(time)
-        val baseline = h / 2f - (paint.ascent() + paint.descent()) / 2f
-        val pad = 24f * s
-        var x = if (right) pad else w - pad - tw
-        c.drawText(time, x, baseline, paint)
+        // Clock, date, divider, status marks: out from the left edge for right-hand drive, mirrored
+        // for left (the clock always nearest the edge).
+        val nowMs = System.currentTimeMillis()
+        val minute = nowMs / 60_000L
+        if (minute != textMinute || prefs.clock24 != text24) {
+            now.time = nowMs
+            timeText = (if (prefs.clock24) clock24 else clock12).format(now)
+            dateLine = dateFormat.format(now)
+            textMinute = minute
+            text24 = prefs.clock24
+        }
+        val dir = if (right) 1f else -1f
+        val gap = Dims.space16.value * s
+        // Starts at the outer edge of the first item; each item is drawn from its own near edge.
+        var x = if (right) Dims.space24.value * s else w - Dims.space24.value * s
+        x = drawText(c, timeText, x, dir, h, TypeScale.title.size * s, medium, Palette.barClock.toArgb(), tabular = true)
+        x += dir * gap
+        x = drawText(c, dateLine, x, dir, h, TypeScale.body.size * s, regular, Palette.barDate.toArgb(), tabular = false)
         val marks = buildList {
             if (Radios.wifiOn == true) add(Glyphs.WIFI)
             if (Radios.bluetoothOn == true) add(Glyphs.BLUETOOTH)
         }
         if (marks.isNotEmpty()) {
-            val dir = if (right) 1f else -1f
-            x = if (right) x + tw + 16f * s else x - 16f * s
-            paint.shader = divider(h, s)
-            c.drawRect(x - 0.5f, h / 2f - 11f * s, x + 0.5f, h / 2f + 11f * s, paint)
+            x += dir * gap
+            val half = Dims.overlayBarDividerH.value / 2f * s
+            paint.shader = divider(h, half)
+            c.drawRect(x - 0.5f, h / 2f - half, x + 0.5f, h / 2f + half, paint)
             paint.shader = null
-            x += dir * 16f * s
-            val size = 22f * s
+            x += dir * gap
+            val size = Dims.space22.value * s
+            val ink = Palette.barMark.toArgb()
+            // Wi-Fi before Bluetooth, reading from the left, on either side.
             for (m in if (right) marks else marks.reversed()) {
-                glyph(c, m, x + dir * size / 2f, h / 2f, size, 0xFFB8BCC2.toInt(), 1.8f, fill = false)
-                x += dir * (size + 14f * s)
+                glyph(c, m, x + dir * size / 2f, h / 2f, size, ink, 1.8f, fill = false)
+                x += dir * (size + Dims.space14.value * s)
             }
         }
     }
 
-    /** The divider's fade, made again only when the bar's height changes. */
-    private fun divider(h: Float, s: Float): Shader {
-        dividerFade?.takeIf { dividerFor == h }?.let { return it }
-        val colors = intArrayOf(0x00FFFFFF, 0x4DFFFFFF, 0x00FFFFFF)
-        val fade = LinearGradient(0f, h / 2f - 11f * s, 0f, h / 2f + 11f * s, colors, null, Shader.TileMode.CLAMP)
+    /**
+     * Draws [text] centred on the bar's height, from [from] outwards in direction [dir] (1 to the
+     * right, -1 to the left). Returns where the text ends.
+     */
+    private fun drawText(
+        c: Canvas,
+        text: String,
+        from: Float,
+        dir: Float,
+        h: Float,
+        size: Float,
+        face: Typeface?,
+        ink: Int,
+        tabular: Boolean,
+    ): Float {
+        paint.typeface = face
+        paint.textSize = size
+        paint.color = ink
+        paint.fontFeatureSettings = if (tabular) "tnum" else null
+        val tw = paint.measureText(text)
+        val baseline = h / 2f - (paint.ascent() + paint.descent()) / 2f
+        c.drawText(text, if (dir > 0f) from else from - tw, baseline, paint)
+        return from + dir * tw
+    }
+
+    /** The divider's fade, made again only when the bar's height or the night look changes. */
+    private fun divider(h: Float, half: Float): Shader {
+        val peak = Palette.barDivider.toArgb()
+        dividerFade?.takeIf { dividerFor == h && dividerInk == peak }?.let { return it }
+        val clear = Color.Transparent.toArgb()
+        val colors = intArrayOf(clear, peak, clear)
+        val fade = LinearGradient(0f, h / 2f - half, 0f, h / 2f + half, colors, null, Shader.TileMode.CLAMP)
         dividerFade = fade
         dividerFor = h
+        dividerInk = peak
         return fade
     }
 
@@ -236,4 +285,34 @@ internal class BarView(context: Context, private val prefs: Prefs, private val o
         // The bar takes every touch on its strip, so none falls through to the status bar under it.
         return true
     }
+}
+
+/** The bar's keys in the order they are drawn from the left: Home outermost on the driver's side. */
+private val KEYS_RIGHT = listOf(BarKey.QUICK, BarKey.BACK, BarKey.HOME)
+private val KEYS_LEFT = listOf(BarKey.HOME, BarKey.BACK, BarKey.QUICK)
+
+/** The keys from the left for right-hand ([driverRight]) or left-hand drive. Also used by the launcher's MenuBar. */
+internal fun barKeys(driverRight: Boolean): List<BarKey> = if (driverRight) KEYS_RIGHT else KEYS_LEFT
+
+/** The glyph each key shows (Home filled, the others drawn as lines). */
+internal val BarKey.glyph: String
+    get() = when (this) {
+        BarKey.QUICK -> Glyphs.QUICK
+        BarKey.BACK -> Glyphs.RETURN
+        BarKey.HOME -> Glyphs.HOME
+    }
+
+/** What a screen reader says for each key in the launcher's MenuBar (the overlay bar is hidden from it). */
+internal val BarKey.label: String
+    get() = when (this) {
+        BarKey.QUICK -> "Quick controls"
+        BarKey.BACK -> "Back"
+        BarKey.HOME -> "Home"
+    }
+
+/** One of the app's fonts, or the system's if it can't be read. */
+private fun font(context: Context, id: Int): Typeface? = try {
+    ResourcesCompat.getFont(context, id)
+} catch (_: Exception) {
+    null
 }

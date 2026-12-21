@@ -86,7 +86,7 @@ object UnitPages {
     }
 
     private fun app(context: Context, pkg: String?): Intent? {
-        if (pkg.isNullOrBlank() || pkg == SELF_SETTINGS) return null
+        if (pkg.isNullOrBlank()) return null
         return try {
             context.packageManager.getLaunchIntentForPackage(pkg)
         } catch (_: Exception) {

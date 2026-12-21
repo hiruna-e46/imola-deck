@@ -22,14 +22,19 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import io.github.hiruna_e46.imoladeck.AppRepo
 import io.github.hiruna_e46.imoladeck.Boot
+import io.github.hiruna_e46.imoladeck.NightWatch
 import io.github.hiruna_e46.imoladeck.Prefs
+import io.github.hiruna_e46.imoladeck.UnitData
 import io.github.hiruna_e46.imoladeck.diag.Discover
 import io.github.hiruna_e46.imoladeck.diag.HealthLog
 
 /**
  * The bar in other apps: Imola Deck's own flat bar, drawn over the unit's status bar while another
  * app is in front, with the clock, Wi-Fi and Bluetooth marks, and keys for Quick controls, Back
- * and Home. Off unless the driver switches it on in Settings › System.
+ * and Home. The launcher draws the same bar at the top of its own screens (ui/MenuBar.kt), so the
+ * bar is on every screen. On by default: Imola Deck switches it on itself where
+ * the unit allows that ([ensure]); otherwise Android's Accessibility page has to be visited once.
+ * The driver can switch it off in Settings › System.
  *
  * It is an Android accessibility service because that is the only kind of window Android 9 lets an
  * ordinary app keep above other apps and their status bar, and the only way to press Back and Home
@@ -41,10 +46,9 @@ import io.github.hiruna_e46.imoladeck.diag.HealthLog
  *   whether to show or hide. Nothing else in the event is looked at.
  *
  * Android never hides an accessibility window by itself, so the bar takes itself off the screen
- * for the launcher (which has its own strip), the reverse camera apps it knows by name, the phone
- * app (CarPlay and Android Auto draw their own bars) and any app the driver adds in the Unit
- * check. When it is hidden its window is removed, so it can never swallow a touch meant for the
- * app below.
+ * for the launcher (which draws the same bar itself: never two bars), the reverse camera apps it
+ * knows by name, the phone app (CarPlay and Android Auto draw their own bars) and any app the driver adds in the Unit check. When
+ * it is hidden its window is removed, so it can never swallow a touch meant for the app below.
  *
  * It fails towards hidden: until it has been told which app is in front it stays away, and while
  * the unit says the car is reversing nothing brings it back. Which app draws the reverse camera on
@@ -91,6 +95,9 @@ class BarService : AccessibilityService() {
         private var last: Any? = null
         override fun run() {
             val v = view ?: return
+            // Night is kept current for the whole process by NightWatch; looking again here means
+            // the bar never waits for its 30 s tick to change its inks (sunset, headlights).
+            NightWatch.refresh()
             val now = v.snapshot()
             if (now != last) {
                 last = now
@@ -102,6 +109,8 @@ class BarService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        // Boot also starts NightWatch, so the bar follows night while the launcher is hidden behind
+        // another app, or not running at all.
         prefs = Boot.init(applicationContext)
         instance = this
         running = true
@@ -193,9 +202,13 @@ class BarService : AccessibilityService() {
     private fun hidesFor(pkg: String): Boolean =
         pkg == packageName || pkg in ALWAYS_HIDE || pkg == prefs.carplayPkg || pkg == phoneGuess() || pkg in hideList(prefs)
 
-    /** The phone app the Phone tile opens when none has been chosen (the same guess the launcher makes). */
+    /**
+     * The unit's phone app (CarPlay, Android Auto, or one app for both) when none has been chosen: the
+     * same guess the launcher makes. Hidden over for an iPhone and an Android phone alike, so the bar
+     * stays out of Android Auto before the driver has picked its app.
+     */
     private fun phoneGuess(): String? {
-        if (prefs.carplayPkg.isNotBlank() || prefs.phoneType == "android") return null
+        if (prefs.carplayPkg.isNotBlank()) return null
         return AppRepo.guess(AppRepo.last, "carplay")?.pkg
     }
 

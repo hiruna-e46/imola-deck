@@ -7,12 +7,14 @@ import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.os.Process
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
+import io.github.hiruna_e46.imoladeck.diag.HealthLog
 import io.github.hiruna_e46.imoladeck.ui.Glyphs
-import io.github.hiruna_e46.imoladeck.ui.mix
+import io.github.hiruna_e46.imoladeck.ui.RING_ICON_SCALE
+import io.github.hiruna_e46.imoladeck.ui.theme.Dims
+import java.text.Collator
 import kotlin.math.roundToInt
 
 /** The glyph drawn for one of the unit's main apps in place of its own icon. */
@@ -28,14 +30,9 @@ class AppEntry(
     val face: Face?,
     val role: String?,
     val rank: Int,
-    /** The app's own name, kept when the driver renames it in All apps (see AppEdits). */
-    val original: String = label,
 ) {
+    /** "package/class": names the app in the launch history (AppUsage) and in the lists. */
     val key: String get() = "$pkg/$cls"
-
-    /** The same app under the driver's own name, or itself when there is none. */
-    fun named(name: String?): AppEntry =
-        if (name.isNullOrBlank() || name == label) this else AppEntry(name, pkg, cls, icon, face, role, rank, original)
 }
 
 /**
@@ -84,8 +81,9 @@ private val MAIN_APPS = listOf(
         listOf("car settings", "car setting", "car info", "vehicle", "canbus"),
     ),
     MainApp("steering", Face(Glyphs.WHEEL), emptyList(), listOf("steering", "swc", "steering wheel")),
-    // A maps app on the unit itself, listed in All apps right after the phone app (Settings › Apps ›
-    // Navigation app). Known packages first; the words are the ones these apps go by on head units.
+    // A maps app on the unit itself: one of the driving apps that fill "your 5 most used" in All apps
+    // until enough apps have been opened. Known packages first; the words are the ones these apps go
+    // by on head units.
     MainApp(
         "nav",
         Face(Glyphs.MAP),
@@ -104,12 +102,6 @@ private val MAIN_APPS = listOf(
     MainApp("settings", Face(Glyphs.GEAR), listOf("com.android.settings"), emptyList()),
 )
 
-/**
- * Imola Deck's own Settings, as an app entry. All apps no longer lists it (Settings opens from Quick
- * controls), but the pickers still leave it out by this name.
- */
-const val SELF_SETTINGS = "io.github.hiruna_e46.imoladeck/settings"
-
 private data class Match(val main: MainApp, val score: Int)
 
 object AppRepo {
@@ -118,15 +110,26 @@ object AppRepo {
     @Volatile var last: List<AppEntry> = emptyList()
         private set
 
-    /** Icon cache keyed by component and last update time, so reloads are cheap. */
+    /**
+     * Icon cache keyed by component, last update time and size, so reloads are cheap. Each load keeps
+     * only the icons it used: an updated or removed app's old icon is let go.
+     */
     private val iconCache = HashMap<String, ImageBitmap?>()
+
+    /**
+     * The largest an app's own icon is drawn, in dp: on the tall Cards ring (ring glyph x
+     * [RING_ICON_SCALE]); the AppFace draws it smaller ([Dims.appfaceIcon]). Decoded at this size,
+     * so it is never drawn larger than decoded.
+     */
+    private val ICON_DP = maxOf(Dims.appfaceIcon.value, Dims.ringGlyphCard.value * RING_ICON_SCALE)
 
     fun load(context: Context): List<AppEntry> {
         val la = context.getSystemService(LauncherApps::class.java)
         val pm = context.packageManager
         val metrics = context.resources.displayMetrics
         val scale = minOf(metrics.widthPixels / 1024f, metrics.heightPixels / 600f).coerceAtLeast(1f)
-        val iconPx = (44 * scale).roundToInt()
+        val iconPx = (ICON_DP * scale).roundToInt()
+        val used = HashSet<String>()
         val activities = la.getActivityList(null, Process.myUserHandle())
         val seen = HashSet<String>()
         val list = ArrayList<AppEntry>()
@@ -142,6 +145,7 @@ object AppRepo {
                 0L
             }
             val cacheKey = "$pkg/$cls@$updated@$iconPx"
+            used += cacheKey
             val icon = synchronized(iconCache) {
                 iconCache.getOrPut(cacheKey) {
                     try {
@@ -161,7 +165,10 @@ object AppRepo {
                 rank = match?.let { MAIN_APPS.indexOf(it.main) * 100 + it.score } ?: Int.MAX_VALUE,
             )
         }
-        return list.sortedWith(compareBy<AppEntry> { it.rank }.thenBy { it.label.lowercase() }).also { last = it }
+        synchronized(iconCache) { iconCache.keys.retainAll(used) }
+        // By role, then by name in the unit's own alphabet (accents and case do not split the order).
+        val collator = Collator.getInstance().apply { strength = Collator.SECONDARY }
+        return list.sortedWith(compareBy<AppEntry> { it.rank }.then(compareBy<AppEntry, String>(collator) { it.label })).also { last = it }
     }
 
     /** Lower score = better match: 0 for a known package, then by the position of the matching word. */
@@ -186,7 +193,7 @@ object AppRepo {
     private val wordRegex = java.util.concurrent.ConcurrentHashMap<String, Regex>()
 
     /** Best installed app for a role ("carplay", "radio"…), used when the user has not picked one. */
-    fun guess(apps: List<AppEntry>, role: String): AppEntry? = apps.filter { it.role == role }.minByOrNull { it.rank }
+    fun guess(apps: List<AppEntry>, role: String): AppEntry? = guessRole(apps, role)
 
     /** True if the unit's Home key opens Imola Deck (it is the default Home app). */
     fun isDefaultHome(context: Context): Boolean = try {
@@ -197,7 +204,7 @@ object AppRepo {
     }
 
     fun launch(context: Context, pkg: String, cls: String? = null): Boolean {
-        if (pkg.isBlank() || pkg == SELF_SETTINGS) return false
+        if (pkg.isBlank()) return false
         val intent = if (!cls.isNullOrBlank()) {
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(ComponentName(pkg, cls))
         } else {
@@ -208,7 +215,24 @@ object AppRepo {
             context.startActivity(intent)
             true
         } catch (e: Exception) {
+            // Why it didn't open (not found, not allowed) is what a unit report needs. Package names only.
+            HealthLog.error("Open $pkg", e)
             false
         }
     }
+}
+
+/**
+ * Opens [app] and, if Android took it, counts the launch for "your 5 most used" in All apps
+ * (AppUsage). Every app the driver opens from Imola Deck goes through here: All apps, the Home
+ * tiles (through openRole), the role chooser, Now playing's Open app. CarPlay opening by itself
+ * at the start of a drive does not (MainActivity.openCarplay): the driver didn't choose it, and
+ * counting it would put the phone app first for everyone who has it on. [byPackage] opens the
+ * package's own start screen, as the Home tiles and Now playing always have, instead of the
+ * entry's activity.
+ */
+fun launchApp(context: Context, prefs: Prefs, app: AppEntry, byPackage: Boolean = false): Boolean {
+    val ok = AppRepo.launch(context, app.pkg, if (byPackage) null else app.cls)
+    if (ok) prefs.appLaunches = AppUsage.record(prefs.appLaunches, app.key, System.currentTimeMillis())
+    return ok
 }

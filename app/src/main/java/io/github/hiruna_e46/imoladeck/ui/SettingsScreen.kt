@@ -3,17 +3,10 @@ package io.github.hiruna_e46.imoladeck.ui
 import android.content.Context
 import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -26,66 +19,56 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
-import io.github.hiruna_e46.imoladeck.AppEntry
 import io.github.hiruna_e46.imoladeck.AppRepo
 import io.github.hiruna_e46.imoladeck.Night
+import io.github.hiruna_e46.imoladeck.Prefs
 import io.github.hiruna_e46.imoladeck.R
-import io.github.hiruna_e46.imoladeck.SELF_SETTINGS
 import io.github.hiruna_e46.imoladeck.UnitData
 import io.github.hiruna_e46.imoladeck.UnitPage
 import io.github.hiruna_e46.imoladeck.UnitPages
 import io.github.hiruna_e46.imoladeck.bar.BarService
 import io.github.hiruna_e46.imoladeck.diag.Diag
 import io.github.hiruna_e46.imoladeck.diag.Discover
-import kotlinx.coroutines.delay
+import io.github.hiruna_e46.imoladeck.ui.theme.ACCENTS
+import io.github.hiruna_e46.imoladeck.ui.theme.AccentFill
+import io.github.hiruna_e46.imoladeck.ui.theme.Dims
+import io.github.hiruna_e46.imoladeck.ui.theme.Palette
+import io.github.hiruna_e46.imoladeck.ui.theme.TypeScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
- * Settings: five sections, one decision per row. Controls are 60 dp tall, titles 28 sp, hints
- * 22 sp. While the car is moving only Night mode can be changed; the rest
- * dims and says why when touched.
+ * Settings: five sections, one decision per row. Each row has a title, one hint and one control at
+ * its end; controls are drawn 48 dp tall in a 76 dp touch area. Every row can be changed at any
+ * time, parked or moving. Messages ("Settings reset") go to the launcher's message band.
  */
 private enum class Section(val label: String, val icon: String) {
     DISPLAY("Display", Glyphs.DISPLAY),
@@ -95,18 +78,8 @@ private enum class Section(val label: String, val icon: String) {
     SYSTEM("System", Glyphs.SLIDERS),
 }
 
-/** Rows lock while driving; a touch on one shows this. */
-private class SettingsToast {
-    var text by mutableStateOf<String?>(null)
-    var serial by mutableIntStateOf(0)
-    fun show(t: String) {
-        text = t
-        serial++
-    }
-}
-
-private val LocalToast = staticCompositionLocalOf { SettingsToast() }
-private val LocalLocked = compositionLocalOf { false }
+/** A 1 dp outline or divider. */
+private val HAIRLINE = 1.dp
 
 @Composable
 fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
@@ -114,96 +87,72 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
     val p = LocalPrefs.current
     val ctx = LocalContext.current
     var section by remember { mutableStateOf(if (Diag.open) Section.SYSTEM else Section.DISPLAY) }
-    val toast = remember { SettingsToast() }
-    val driving = UnitData.moving
     // Settings stays built after it is left: close its sheets when another screen takes over.
     LaunchedEffect(st.screen) { if (st.screen != Screen.SETTINGS) st.sheet = null }
-    // The car started moving: close a sheet you could be typing in (what's typed so far is kept).
-    LaunchedEffect(driving) {
-        if (driving && st.sheet != null && st.sheet != Sheet.ABOUT && st.sheet != Sheet.LICENCES) {
-            val typing = st.sheet != Sheet.BAR_SETUP && st.sheet != Sheet.THIS_UNIT && st.sheet != Sheet.UNIT_REPORT
-            st.sheet = null
-            toast.show(if (typing) "Closed while driving. What you typed is kept." else "Closed while driving")
-        }
-    }
     val unitTab = st.settingsUnitTab
-    LaunchedEffect(toast.serial) {
-        if (toast.text != null) {
-            delay(2600)
-            toast.text = null
-        }
-    }
     BackHandler(enabled = Diag.open) { Diag.open = false }
 
     TopStrip(
-        Screen.SETTINGS,
         title = "Settings",
-        titleSize = 28,
         afterTitle = {
             // Two tabs: Imola Deck's own settings, and the way to the unit's pages.
-            Spacer(Modifier.width(28.dp))
-            Segmented(listOf("Imola Deck", "Unit"), if (unitTab) 1 else 0, controlHeight = 56.dp, minWidth = 150.dp, fontSize = 24) {
+            Spacer(Modifier.width(Dims.space28))
+            Segmented(
+                listOf("Imola Deck", "Unit"),
+                if (unitTab) 1 else 0,
+                controlHeight = Dims.sizeControlStrip,
+                minWidth = Dims.sizeSegmentedTabMinW,
+            ) {
                 st.settingsUnitTab = it == 1
-            }
-            if (driving) {
-                Spacer(Modifier.width(20.dp))
-                DrivingChip(
-                    when {
-                        unitTab -> "Driving · opens when parked"
-
-                        // The long line doesn't fit beside the tabs at Text size › Large.
-                        p.largeText -> "Driving · Night mode only"
-
-                        else -> "Driving · only Night mode can be changed"
-                    },
-                )
             }
         },
     )
-    CompositionLocalProvider(LocalToast provides toast) {
-        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp)) {
-            if (unitTab) {
-                UnitGrid(locked = driving)
-            } else {
-                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    val sections: @Composable () -> Unit = {
-                        FramedPanel(Modifier.width(260.dp).fillMaxHeight().tapGuard()) {
-                            Column(
-                                Modifier.fillMaxSize().verticalScroll(
-                                    rememberScrollState(),
-                                ).padding(vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Section.values().forEach { sec -> NavRow(sec.label, sec.icon, sec == section) { section = sec } }
-                            }
+    Box(Modifier.weight(1f).fillMaxWidth().padding(top = Dims.space10)) {
+        if (unitTab) {
+            UnitGrid()
+        } else {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Dims.space24)) {
+                // At Text size › Large the section names are 15% wider: the list grows with them, so
+                // "Home screen" is never cut.
+                val listW = if (p.largeText) Dims.navRowListW * LARGE_TEXT else Dims.navRowListW
+                val sections: @Composable () -> Unit = {
+                    FramedPanel(Modifier.width(listW).fillMaxHeight().tapGuard()) {
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Dims.space8),
+                            verticalArrangement = Arrangement.spacedBy(Dims.space4),
+                        ) {
+                            Section.values().forEach { sec -> NavRow(sec.label, sec.icon, sec == section) { section = sec } }
                         }
-                    }
-                    val options: @Composable RowScope.() -> Unit = {
-                        FramedPanel(Modifier.weight(1f).fillMaxHeight().tapGuard()) {
-                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
-                                when (section) {
-                                    Section.DISPLAY -> DisplaySection(driving)
-                                    Section.HOME -> CompositionLocalProvider(LocalLocked provides driving) { HomeSection() }
-                                    Section.APPS -> CompositionLocalProvider(LocalLocked provides driving) { AppsSection() }
-                                    Section.STARTUP -> CompositionLocalProvider(LocalLocked provides driving) { StartupSection() }
-                                    Section.SYSTEM -> CompositionLocalProvider(LocalLocked provides driving) { SystemSection(ctx) }
-                                }
-                            }
-                        }
-                    }
-                    // The list of sections is what gets pressed, so it sits on the driver's side; the
-                    // options, which are mostly read, take the other. Changing Driver side swaps the two
-                    // under the finger (a section row lands where "Right" was pressed), so both panels
-                    // ignore touches for a moment when they arrive (tapGuard).
-                    if (p.driverRight) {
-                        options()
-                        sections()
-                    } else {
-                        sections()
-                        options()
                     }
                 }
+                val options: @Composable RowScope.() -> Unit = {
+                    FramedPanel(Modifier.weight(1f).fillMaxHeight().tapGuard()) {
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Dims.space24)) {
+                            when (section) {
+                                Section.DISPLAY -> DisplaySection()
+                                Section.HOME -> HomeSection()
+                                Section.APPS -> AppsSection()
+                                Section.STARTUP -> StartupSection()
+                                Section.SYSTEM -> SystemSection(ctx)
+                            }
+                        }
+                    }
+                }
+                // The list of sections is what gets pressed, so it sits on the driver's side; the
+                // options, which are mostly read, take the other. Changing Driver side swaps the two
+                // under the finger (a section row lands where "Right" was pressed), so both panels
+                // ignore touches for a moment when they arrive (tapGuard).
+                if (p.driverRight) {
+                    options()
+                    sections()
+                } else {
+                    sections()
+                    options()
+                }
             }
+        }
+        // One layer for the sheets and Diagnostics; empty, it lets every touch through.
+        Box(Modifier.matchParentSize()) {
             // Sheets sit over the page below the top strip, like the rest of Settings.
             if (st.screen == Screen.SETTINGS) {
                 when (st.sheet) {
@@ -218,29 +167,28 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
 
                     Sheet.RESET -> Confirm(
                         "Reset all settings?",
-                        "Every setting goes back to its default. Your car photo, the My car text and your All apps edits stay.",
+                        "Every setting goes back to its default. Your car photo, the My car text and your most used apps stay.",
                         "Reset",
                     ) {
                         st.sheet = null
                         p.resetAll()
-                        toast.show("Settings reset")
+                        st.say("Settings reset")
                     }
 
-                    Sheet.ABOUT, Sheet.LICENCES -> About(onDismiss = { st.sheet = null })
+                    Sheet.ABOUT -> About(onDismiss = { st.sheet = null })
 
-                    Sheet.PICK_CARPLAY, Sheet.PICK_RADIO, Sheet.PICK_NAV, Sheet.PICK_VEHICLE -> {
+                    Sheet.PICK_CARPLAY, Sheet.PICK_RADIO, Sheet.PICK_VEHICLE -> {
                         val sheet = st.sheet!!
                         val title = when (sheet) {
                             Sheet.PICK_CARPLAY -> phoneAppName(p)
                             Sheet.PICK_RADIO -> "Radio app"
-                            Sheet.PICK_NAV -> "Navigation app"
                             else -> "Car settings app"
                         }
-                        AppPicker(title, st.apps.filter { it.pkg != SELF_SETTINGS }, onDismiss = { st.sheet = null }) { app ->
+                        // Settings › Apps: the same rows as the Home role chooser.
+                        AppChooser(title, Glyphs.APPS, st.apps, ChooserKind.Picker, onDismiss = { st.sheet = null }) { app ->
                             when (sheet) {
                                 Sheet.PICK_CARPLAY -> p.carplayPkg = app.pkg
                                 Sheet.PICK_RADIO -> p.radioPkg = app.pkg
-                                Sheet.PICK_NAV -> p.navPkg = app.pkg
                                 else -> p.vehiclePkg = app.pkg
                             }
                             st.sheet = null
@@ -249,14 +197,13 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
 
                     Sheet.BAR_SETUP -> BarSetup(onDone = { st.sheet = null })
 
-                    // Drawn over the whole screen by MainActivity: they are too tall for the space under the strip.
+                    // Drawn under the menu bar by MainActivity, over the strip too: they are too tall for the space under it.
                     Sheet.THIS_UNIT, Sheet.UNIT_REPORT -> Unit
 
                     null -> Unit
                 }
                 if (Diag.open) DiagnosticsOverlay(onDismiss = { Diag.open = false })
             }
-            Toast(toast.text, Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp))
         }
     }
 }
@@ -265,9 +212,8 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
 // Sections
 
 @Composable
-private fun DisplaySection(driving: Boolean) {
+private fun DisplaySection() {
     val p = LocalPrefs.current
-    // Night mode stays changeable while driving: it's a safety setting.
     // Following the headlights needs the unit to dim its screen for them. Until that has been seen
     // once on this unit, the row says so, where it would otherwise just stay on "day mode".
     val noLights = p.nightMode == "lights" && !p.seenLights
@@ -283,43 +229,31 @@ private fun DisplaySection(driving: Boolean) {
             "Now: day mode"
         },
     ) {
-        val modes = listOf("auto", "lights", "on", "off")
-        Segmented(listOf("Sunset", "Headlights", "On", "Off"), modes.indexOf(p.nightMode).coerceAtLeast(0)) { p.nightMode = modes[it] }
+        Segmented(NIGHT_LABELS, NIGHT_MODES.indexOf(p.nightMode).coerceAtLeast(0)) { p.nightMode = NIGHT_MODES[it] }
     }
-    CompositionLocalProvider(LocalLocked provides driving) {
-        SettingRow("Accent colour", "CarPlay tile, selections, play key") { Swatches() }
-        SettingRow("Text size", "Every screen, tile titles included") {
-            Segmented(
-                listOf("Small", "Medium", "Large"),
-                if (p.smallTitles) {
-                    0
-                } else if (p.largeText) {
-                    2
-                } else {
-                    1
-                },
-            ) {
-                p.cardTitle = when (it) {
-                    0 -> "small"
-                    2 -> "large"
-                    else -> "medium"
-                }
+    SettingRow("Accent colour", "CarPlay tile, selections, play key") { Swatches() }
+    SettingRow("Text size", "Every screen, tile titles included") {
+        Segmented(
+            listOf("Small", "Medium", "Large"),
+            if (p.smallTitles) {
+                0
+            } else if (p.largeText) {
+                2
+            } else {
+                1
+            },
+        ) {
+            p.cardTitle = when (it) {
+                0 -> "small"
+                2 -> "large"
+                else -> "medium"
             }
         }
-        SettingRow("Title weight", "Tile titles", last = true) {
-            val weights = listOf(400, 500, 600)
-            Segmented(
-                listOf("Regular", "Medium", "Bold"),
-                weights.indexOf(p.titleWeight).let {
-                    if (it <
-                        0
-                    ) {
-                        1
-                    } else {
-                        it
-                    }
-                },
-            ) { p.titleWeight = weights[it] }
+    }
+    SettingRow("Title weight", "Tile titles", last = true) {
+        val weights = listOf(400, 500, 600)
+        Segmented(listOf("Regular", "Medium", "Bold"), weights.indexOf(p.titleWeight).takeIf { it >= 0 } ?: 1) {
+            p.titleWeight = weights[it]
         }
     }
 }
@@ -345,7 +279,6 @@ private fun HomeSection() {
     // the row says so and offers the way to give it: a plain On would promise a card that can
     // never appear.
     val ctx = LocalContext.current
-    val toast = LocalToast.current
     val needsAccess = p.musicCard && !UnitData.musicAccess
     SettingRow(
         "Music card",
@@ -355,38 +288,23 @@ private fun HomeSection() {
             else -> "This unit gives no notification access"
         },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (needsAccess &&
-                UnitData.musicPossible
-            ) {
-                AllowKey { if (!Discover.openNotificationAccess(ctx)) toast.show("This unit didn’t open it") }
-            }
-            Toggle(p.musicCard) { p.musicCard = it }
-        }
-    }
-    SettingRow("Clock", "Time and date on Home") {
-        val sel = when {
-            !p.clockInBar -> 0
-            p.clock24 -> 2
-            else -> 1
-        }
-        Segmented(listOf("Off", "12-hour", "24-hour"), sel) {
-            when (it) {
-                0 -> p.clockInBar = false
-
-                1 -> {
-                    p.clockInBar = true
-                    p.clock24 = false
-                }
-
-                else -> {
-                    p.clockInBar = true
-                    p.clock24 = true
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dims.space16)) {
+            if (needsAccess && UnitData.musicPossible) {
+                // Leaves Imola Deck for Android's page, so the "open" arrow follows the word.
+                PrimaryButton("Allow", size = ButtonSize.Row, glyph = Glyphs.OPEN, trailing = true, a11y = "Allow notification access") {
+                    if (!Discover.openNotificationAccess(ctx)) st.say("This unit didn’t open it")
                 }
             }
+            Switch(p.musicCard, "Music card") { p.musicCard = it }
         }
     }
-    SettingRow("Background glow", "A dim red dash light along the bottom", last = true) { Toggle(p.lighting) { p.lighting = it } }
+    // The clock is always in the menu bar, on every screen and over other apps: only its kind is chosen.
+    SettingRow("Clock", "In the menu bar") {
+        Segmented(listOf("12-hour", "24-hour"), if (p.clock24) 1 else 0) { p.clock24 = it == 1 }
+    }
+    SettingRow("Background glow", "A dim red dash light along the bottom", last = true) {
+        Switch(p.lighting, "Background glow") { p.lighting = it }
+    }
 }
 
 @Composable
@@ -415,12 +333,6 @@ private fun AppsSection() {
         val chosen = if (p.phoneType == "android" && p.carplayPkg.isBlank()) null else roleLabel(p.carplayPkg, st.apps, "carplay")
         ValueButton(chosen ?: "Choose") { st.sheet = Sheet.PICK_CARPLAY }
     }
-    // A maps app on the unit itself (CarPlay brings its own): listed right after the phone app in All apps.
-    SettingRow("Navigation app", "Listed after ${phoneShort(p)} in All apps") {
-        // A chosen app that has since been removed falls back to the best guess, as All apps does.
-        val nav = roleLabel(p.navPkg, st.apps, "nav") ?: AppRepo.guess(st.apps, "nav")?.label
-        ValueButton(nav ?: "None found") { st.sheet = Sheet.PICK_NAV }
-    }
     SettingRow("Radio app", "Opened by the Radio tile") {
         ValueButton(roleLabel(p.radioPkg, st.apps, "radio") ?: "Choose") { st.sheet = Sheet.PICK_RADIO }
     }
@@ -430,7 +342,7 @@ private fun AppsSection() {
 }
 
 /** The row and sheet title for choosing the app behind the phone tile. */
-private fun phoneAppName(p: io.github.hiruna_e46.imoladeck.Prefs): String = when (p.phoneType) {
+private fun phoneAppName(p: Prefs): String = when (p.phoneType) {
     "iphone" -> "CarPlay app"
     "android" -> "Android Auto app"
     else -> "Phone app"
@@ -439,8 +351,9 @@ private fun phoneAppName(p: io.github.hiruna_e46.imoladeck.Prefs): String = when
 @Composable
 private fun StartupSection() {
     val p = LocalPrefs.current
-    SettingRow("Open ${phoneShort(p)} at start-up", "On: each drive starts in ${phoneShort(p)}", last = true) {
-        Toggle(p.autostartCarplay) { p.autostartCarplay = it }
+    val name = "Open ${phoneShort(p)} at start-up"
+    SettingRow(name, "On: each drive starts in ${phoneShort(p)}", last = true) {
+        Switch(p.autostartCarplay, name) { p.autostartCarplay = it }
     }
 }
 
@@ -448,24 +361,25 @@ private fun StartupSection() {
 private fun SystemSection(ctx: Context) {
     val p = LocalPrefs.current
     val st = LocalLauncher.current
-    SettingRow("Full screen", "Hides Android’s status and navigation bars") { Toggle(p.fullscreen) { p.fullscreen = it } }
     // Read again each time Imola Deck comes back from Android's page.
     val isHome = remember(st.resumes) { AppRepo.isDefaultHome(ctx) }
     SettingRow("Default home app", if (isHome) "Yes: the Home key opens Imola Deck" else "Not yet: the Home key opens another app") {
-        ValueButton(if (isHome) "Change" else "Make default") { st.sheet = Sheet.DEFAULT_HOME }
+        // Both lead to Android's own Home app page, which leaves Imola Deck.
+        ValueButton(if (isHome) "Change" else "Make default", glyph = Glyphs.OPEN) { st.sheet = Sheet.DEFAULT_HOME }
     }
     // The bar is an Android accessibility service: Android's own page holds the real switch, so
-    // this row shows what Android says and leads there. Off unless the driver asks for it.
+    // this row shows what Android says and leads there. Wanted by default; Imola Deck switches it on
+    // itself where the unit allows that (see BarService.ensure), and otherwise waits for Android's switch.
     val barOn = BarService.running
     SettingRow(
         "Menu bar in other apps",
         when {
-            barOn -> "Back and Home keys over other apps"
+            barOn -> "Over other apps. Hides for the reverse camera, CarPlay and Android Auto"
             p.barWanted -> "Waiting for Android’s Accessibility switch"
-            else -> "Off unless you switch it on"
+            else -> "Back, Home and the clock over other apps"
         },
     ) {
-        Toggle(barOn) { want ->
+        Switch(barOn, "Menu bar in other apps") { want ->
             if (want) {
                 st.sheet = Sheet.BAR_SETUP
             } else {
@@ -474,12 +388,14 @@ private fun SystemSection(ctx: Context) {
             }
         }
     }
+    // The version is a PackageManager call: read once, not on every redraw of this section.
+    val version = remember { versionName(ctx) }
     SettingRow("Diagnostics", "Frame timing, device facts, Discover logger") { ValueButton("Open") { Diag.open = true } }
     SettingRow("Unit report", "Details for the My unit form on GitHub") { ValueButton("Open") { st.sheet = Sheet.UNIT_REPORT } }
-    SettingRow("About Imola Deck", "v${versionName(ctx)} · ${socName()} · Android ${androidVersion()}") {
+    SettingRow("About Imola Deck", "v$version · ${socName()} · Android ${androidVersion()}") {
         ValueButton("Licences") { st.sheet = Sheet.ABOUT }
     }
-    SettingRow("Reset all settings", "Back to the defaults; your car photo and app edits stay", last = true) {
+    SettingRow("Reset all settings", "Back to the defaults; your car photo stays", last = true) {
         ValueButton("Reset", muted = true) { st.sheet = Sheet.RESET }
     }
 }
@@ -506,6 +422,7 @@ internal fun socName(): String {
     return soc.takeIf { it.isNotBlank() && it != Build.UNKNOWN }?.uppercase() ?: Build.HARDWARE
 }
 
+/** Imola Deck's version name. A PackageManager call: read it once (remember), not while drawing. */
 internal fun versionName(context: Context): String = try {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
 } catch (e: Exception) {
@@ -515,243 +432,149 @@ internal fun versionName(context: Context): String = try {
 // ---------------------------------------------------------------------------------------------
 // Parts
 
-@Composable
-private fun DrivingChip(text: String) {
-    val shape = RoundedCornerShape(22.dp)
-    Row(
-        Modifier
-            .height(44.dp)
-            .background(Color.White.copy(alpha = 0.07f), shape)
-            .border(1.dp, Color.White.copy(alpha = 0.16f), shape)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Glyph(Glyphs.STEER, 22.dp, Ink.text)
-        BasicText(text, style = ts(20, color = Ink.text), maxLines = 1)
-    }
-}
-
-/** A short note in a pill: Settings' own, and the launcher's (LauncherState.say). */
-@Composable
-internal fun Toast(text: String?, modifier: Modifier) {
-    var last by remember { mutableStateOf("") }
-    if (text != null) last = text
-    AnimatedVisibility(text != null, modifier, enter = fadeIn(), exit = fadeOut()) {
-        val shape = RoundedCornerShape(12.dp)
-        Box(
-            Modifier
-                .shadow(12.dp, shape)
-                .background(Color(0xFF26292E), shape)
-                .border(1.dp, Color.White.copy(alpha = 0.16f), shape)
-                .padding(horizontal = 24.dp, vertical = 14.dp),
-        ) {
-            BasicText(last, style = ts(22, FontWeight.Medium, Ink.strong))
-        }
-    }
-}
+/** The selected section row's band, white 13% to 6%. Sizes itself to each row. */
+private val NavSelectedBand = Brush.verticalGradient(listOf(Palette.navSelectedTop, Palette.navSelectedBottom))
 
 @Composable
 private fun NavRow(label: String, icon: String, selected: Boolean, onClick: () -> Unit) {
-    val p = LocalPrefs.current
-    val accent = p.accent
+    val accent = LocalPrefs.current.accent
     Row(
         Modifier
             .fillMaxWidth()
             // Inset rows with tight corners. The selected row is a lighter neutral band with an
             // accent bar on its leading edge: accent fills are kept for a screen's one main action.
-            .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(3.dp))
-            .height(76.dp)
-            .drawBehind {
-                if (selected) {
-                    drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.06f))))
-                    drawLine(Color.White.copy(alpha = 0.10f), Offset(0f, 0.5f), Offset(size.width, 0.5f), 1.dp.toPx())
-                    // The bar keeps the full accent at night too: it is small, and it has to stay
-                    // 3:1 against the band to be found at a glance.
-                    drawRect(accent, size = Size(4.dp.toPx(), size.height))
+            .padding(horizontal = Dims.space8)
+            .clip(RoundedCornerShape(Dims.radius3))
+            .height(Dims.sizeTouch)
+            .drawWithCache {
+                val hair = HAIRLINE.toPx()
+                val bar = Size(Dims.space4.toPx(), size.height)
+                onDrawBehind {
+                    if (selected) {
+                        drawRect(NavSelectedBand)
+                        drawLine(Palette.navSelectedLine, Offset(0f, hair / 2f), Offset(size.width, hair / 2f), hair)
+                        // The bar keeps the full accent at night too: it is small, and it has to stay
+                        // 3:1 against the band to be found at a glance.
+                        drawRect(accent, size = bar)
+                    }
                 }
             }
             .tap(label, onClick = onClick)
-            .padding(start = 20.dp, end = 16.dp),
+            .padding(start = Dims.space20, end = Dims.space16),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(Dims.space14),
     ) {
-        val onSelected = Ink.strong
-        Glyph(icon, 24.dp, if (selected) onSelected else Ink.sec)
+        Glyph(icon, Dims.space24, if (selected) Palette.inkStrong else Palette.inkSec)
         BasicText(
             label,
-            style = ts(24, if (selected) FontWeight.SemiBold else FontWeight.Medium, if (selected) onSelected else Ink.text),
+            style = navRowStyle(selected),
             modifier = Modifier.weight(1f),
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+private fun navRowStyle(selected: Boolean) = if (selected) {
+    text(TypeScale.title, Palette.inkStrong, FontWeight.SemiBold)
+} else {
+    text(TypeScale.title, Palette.inkText, FontWeight.Medium)
 }
 
 /** All apps layout: the three pictures, under the title. */
 @Composable
 private fun LayoutRow() {
     val p = LocalPrefs.current
-    val locked = LocalLocked.current
-    val toast = LocalToast.current
     Column(
         Modifier
             .fillMaxWidth()
             .drawBehind {
-                drawLine(Color.White.copy(alpha = 0.07f), Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f)
+                val y = size.height - HAIRLINE.toPx() / 2f
+                drawLine(Palette.lineDivider, Offset(0f, y), Offset(size.width, y), HAIRLINE.toPx())
             }
-            .padding(top = 10.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(top = Dims.space10, bottom = Dims.space12),
+        verticalArrangement = Arrangement.spacedBy(Dims.space10),
     ) {
-        RowText("All apps layout", "How the All apps screen shows your apps", locked)
-        LockGate(locked, toast) {
-            Box(Modifier.padding(start = 8.dp, top = 8.dp)) {
-                LayoutThumbs(AppsLayout.of(p.appsLayout), w = 112.dp, h = 64.dp) { p.appsLayout = it.key }
-            }
+        RowText("All apps layout", "How the All apps screen shows your apps")
+        Box(Modifier.padding(start = Dims.space8, top = Dims.space8)) {
+            LayoutThumbs(AppsLayout.of(p.appsLayout), w = Dims.sizeLayoutThumbW, h = Dims.sizeLayoutThumbH) { p.appsLayout = it.key }
         }
-    }
-}
-
-@Composable
-private fun RowText(title: String, sub: String?, locked: Boolean, modifier: Modifier = Modifier) {
-    Column(modifier.alpha(if (locked) 0.42f else 1f)) {
-        BasicText(title, style = ts(28, FontWeight.Medium).copy(lineHeight = 34.sp), maxLines = 2)
-        if (sub != null) {
-            BasicText(
-                sub,
-                style = ts(22, color = Ink.hint).copy(lineHeight = 28.sp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-/** While driving: dims [content], shows a lock, and answers a touch with a short note instead. */
-@Composable
-private fun LockGate(locked: Boolean, toast: SettingsToast, content: @Composable () -> Unit) {
-    if (!locked) return content()
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Glyph(Glyphs.LOCK, 22.dp, Ink.hint, modifier = Modifier.semantics { contentDescription = "Locked while driving" })
-        Box {
-            Box(Modifier.alpha(0.42f)) { content() }
-            Box(Modifier.matchParentSize().tap("Locked while driving") { toast.show("Stop the car to change this") })
-        }
-    }
-}
-
-@Composable
-private fun SettingRow(title: String, sub: String?, last: Boolean = false, control: @Composable () -> Unit) {
-    val locked = LocalLocked.current
-    val toast = LocalToast.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 89.dp)
-            .drawBehind {
-                if (!last) {
-                    drawLine(
-                        Color.White.copy(alpha = 0.07f),
-                        Offset(0f, size.height - 0.5f),
-                        Offset(size.width, size.height - 0.5f),
-                        1f,
-                    )
-                }
-            }
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        RowText(title, sub, locked, Modifier.weight(1f))
-        LockGate(locked, toast, control)
     }
 }
 
 /**
- * A switch that also says On or Off, so its state isn't colour alone. The track stays neutral;
- * when on, the knob moves across and takes the accent.
+ * A row's title (title 32/38, up to two lines) and its hint (body 24/30 in ink-hint). The hint may
+ * take a second line rather than end in "…": it often says the row's state ("Not yet: …").
  */
 @Composable
-internal fun Toggle(on: Boolean, onChange: (Boolean) -> Unit) {
-    val p = LocalPrefs.current
-    val accent = p.accent
-    val shape = RoundedCornerShape(20.dp)
-    Row(
-        Modifier.height(76.dp).tap(if (on) "On" else "Off", role = Role.Switch) { onChange(!on) }.padding(start = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        BasicText(if (on) "On" else "Off", style = ts(22))
-        Box(
-            Modifier
-                .size(72.dp, 40.dp)
-                .background(if (on) Color.White.copy(alpha = 0.10f) else Color(0xFF1A1C20), shape)
-                .border(1.dp, if (on) Color.White.copy(alpha = 0.30f) else Color(0xFF6E737B), shape)
-                .padding(3.dp),
-            contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-        ) {
-            Box(
-                Modifier
-                    .size(32.dp)
-                    .shadow(2.dp, CircleShape)
-                    .drawBehind {
-                        drawCircle(
-                            if (on) {
-                                // Lit from the upper left, like the other round controls.
-                                Brush.radialGradient(
-                                    0f to accent.mix(Color.White, 0.30f),
-                                    0.55f to accent,
-                                    1f to accent.mix(Color.Black, 0.28f),
-                                    center = Offset(size.width * 0.35f, size.height * 0.30f),
-                                    radius = size.width * 0.955f,
-                                )
-                            } else {
-                                Brush.verticalGradient(listOf(Color(0xFFF4F5F7), Color(0xFFB4BAC2)))
-                            },
-                        )
-                    },
-            )
-        }
+private fun RowText(title: String, sub: String?, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        BasicText(title, style = rowTitleStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (sub != null) BasicText(sub, style = rowHintStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** Controls look 48 dp tall; their touch area stays the full 76 dp row height (in-car target size). */
-internal val CONTROL_H = 48.dp
-internal val TOUCH_H = 76.dp
+private fun rowTitleStyle() = text(TypeScale.title, Palette.inkText)
 
+private fun rowHintStyle() = text(TypeScale.body, Palette.inkHint)
+
+/** One setting: its title and hint, and the [control] at the end of the row. Grows to fit its text. */
+@Composable
+private fun SettingRow(title: String, sub: String?, last: Boolean = false, control: @Composable () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = Dims.sizeRowSettingMin)
+            .drawBehind {
+                if (!last) {
+                    val y = size.height - HAIRLINE.toPx() / 2f
+                    drawLine(Palette.lineDivider, Offset(0f, y), Offset(size.width, y), HAIRLINE.toPx())
+                }
+            }
+            .padding(vertical = Dims.space6),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dims.space16),
+    ) {
+        RowText(title, sub, Modifier.weight(1f))
+        control()
+    }
+}
+
+/** The Settings tabs "Imola Deck" / "Unit" fill the strip's 56 dp; every other group is drawn 48 dp tall. */
 @Composable
 internal fun Segmented(
     options: List<String>,
     selected: Int,
     modifier: Modifier = Modifier,
     /** How tall the buttons are drawn; the touch area is always the full 76 dp. */
-    controlHeight: Dp = CONTROL_H,
+    controlHeight: Dp = Dims.sizeControl,
     /** True shares [modifier]'s width equally between the options. */
     fill: Boolean = false,
-    minWidth: Dp = 72.dp,
-    fontSize: Int = 22,
+    minWidth: Dp = Dims.sizeSegmentedOptionMinW,
     onSelect: (Int) -> Unit,
 ) {
-    val p = LocalPrefs.current
-    val accent = p.accent
-    val r = 4.dp
+    val accent = LocalPrefs.current.accent
+    val r = Dims.radius4
     Row(
         modifier
-            .height(TOUCH_H)
-            .drawBehind {
+            .height(Dims.sizeTouch)
+            .drawWithCache {
                 // The group's outline and fill, drawn around the band in the middle.
                 val band = controlHeight.toPx()
                 val top = (size.height - band) / 2f
                 val cr = CornerRadius(r.toPx())
-                drawRoundRect(Color.White.copy(alpha = 0.035f), Offset(0f, top), Size(size.width, band), cr)
-                val stroke = 1.dp.toPx()
-                drawRoundRect(
-                    Color.White.copy(alpha = 0.12f),
-                    Offset(stroke / 2, top + stroke / 2),
-                    Size(size.width - stroke, band - stroke),
-                    cr,
-                    style = Stroke(stroke),
-                )
+                val stroke = HAIRLINE.toPx()
+                val outline = Stroke(stroke)
+                onDrawBehind {
+                    drawRoundRect(Palette.segmentGroup, Offset(0f, top), Size(size.width, band), cr)
+                    drawRoundRect(
+                        Palette.buttonFlatBorder,
+                        Offset(stroke / 2, top + stroke / 2),
+                        Size(size.width - stroke, band - stroke),
+                        cr,
+                        style = outline,
+                    )
+                }
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -777,212 +600,107 @@ internal fun Segmented(
                         .then(if (fill) Modifier.fillMaxWidth() else Modifier.widthIn(min = minWidth))
                         .height(controlHeight)
                         .clip(shape)
-                        .drawBehind {
-                            if (on) {
-                                // The chosen one: a lighter neutral face with an accent bar along the bottom.
-                                drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.17f), Color.White.copy(alpha = 0.09f))))
-                                drawLine(Color.White.copy(alpha = 0.14f), Offset(0f, 0.5f), Offset(size.width, 0.5f), 1.dp.toPx())
-                                val bar = 3.dp.toPx()
-                                drawRect(accent, Offset(0f, size.height - bar), Size(size.width, bar))
-                            }
-                            if (!last) {
-                                drawLine(
-                                    Color.White.copy(alpha = 0.08f),
-                                    Offset(size.width - 0.5f, 0f),
-                                    Offset(size.width - 0.5f, size.height),
-                                    1.dp.toPx(),
-                                )
+                        .drawWithCache {
+                            val hair = HAIRLINE.toPx()
+                            val bar = Dims.space3.toPx()
+                            onDrawBehind {
+                                if (on) {
+                                    // The chosen one: a lighter neutral face with an accent bar along the bottom.
+                                    drawRect(SegmentSelectedFace)
+                                    drawLine(Palette.segmentSelectedLine, Offset(0f, hair / 2f), Offset(size.width, hair / 2f), hair)
+                                    drawRect(accent, Offset(0f, size.height - bar), Size(size.width, bar))
+                                }
+                                if (!last) {
+                                    val x = size.width - hair / 2f
+                                    drawLine(Palette.segmentDivider, Offset(x, 0f), Offset(x, size.height), hair)
+                                }
                             }
                         }
-                        .padding(horizontal = if (fill) 4.dp else 16.dp),
+                        .padding(horizontal = if (fill) Dims.space4 else Dims.space16),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val color = if (on) Ink.strong else Ink.text
-                    BasicText(label, style = ts(fontSize, if (on) FontWeight.SemiBold else FontWeight.Normal, color), maxLines = 1)
+                    BasicText(label, style = segmentStyle(on), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
     }
+}
+
+/** The chosen option's face, white 17% to 9%. Sizes itself to each option. */
+private val SegmentSelectedFace = Brush.verticalGradient(listOf(Palette.segmentSelectedTop, Palette.segmentSelectedBottom))
+
+private fun segmentStyle(on: Boolean) = if (on) {
+    text(TypeScale.body, Palette.inkStrong, FontWeight.SemiBold)
+} else {
+    text(TypeScale.body, Palette.inkText)
 }
 
 @Composable
 private fun Swatches() {
     val p = LocalPrefs.current
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Dims.space4)) {
         ACCENTS.forEach { (name, color) ->
             val on = p.accent.toArgb() == color.toArgb()
             Column(
-                Modifier.size(84.dp, 76.dp).tap(if (on) "$name, selected" else name, role = Role.RadioButton) {
-                    p.accentArgb =
-                        color.toArgb()
-                },
+                Modifier
+                    .size(Dims.sizeSwatchCellW, Dims.sizeSwatchCellH)
+                    .tap(if (on) "$name, selected" else name, role = Role.RadioButton) { p.accentArgb = color.toArgb() },
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(Dims.space6, Alignment.CenterVertically),
             ) {
                 Box(
                     Modifier
-                        .size(44.dp)
-                        .drawBehind {
+                        .size(Dims.sizeSwatch)
+                        .drawWithCache {
                             val r = size.minDimension / 2f
-                            if (on) {
-                                drawCircle(Color(0xFFE6E8EB), radius = r + 4.dp.toPx())
-                                drawCircle(Color(0xFF08090B), radius = r + 2.dp.toPx())
-                            } else {
-                                drawCircle(Color.White.copy(alpha = 0.30f), radius = r + 1.dp.toPx())
-                            }
-                            drawCircle(
-                                Brush.radialGradient(
-                                    0f to AccentFill.swatchLit(color),
-                                    0.55f to color,
-                                    1f to AccentFill.swatchShaded(color),
-                                    center = Offset(size.width * 0.35f, size.height * 0.30f),
-                                    radius = r * 1.5f,
-                                ),
-                                radius = r,
+                            val ring = Dims.space4.toPx()
+                            val gap = Dims.space2.toPx()
+                            val rim = HAIRLINE.toPx()
+                            // Lit from the upper left, like the other round controls.
+                            val disc = Brush.radialGradient(
+                                0f to AccentFill.swatchLit(color),
+                                0.55f to color,
+                                1f to AccentFill.swatchShaded(color),
+                                center = Offset(size.width * 0.35f, size.height * 0.30f),
+                                radius = r * 1.5f,
                             )
+                            onDrawBehind {
+                                if (on) {
+                                    drawCircle(Palette.swatchRingOn, radius = r + ring)
+                                    drawCircle(Palette.swatchGap, radius = r + gap)
+                                } else {
+                                    drawCircle(Palette.swatchRingOff, radius = r + rim)
+                                }
+                                drawCircle(disc, radius = r)
+                            }
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (on) Glyph(Glyphs.CHECK, 24.dp, AccentFill.swatchInk(color), stroke = 3f)
+                    if (on) Glyph(Glyphs.CHECK, Dims.space24, Palette.swatchesTick, stroke = 3f)
                 }
-                BasicText(name, style = ts(16, if (on) FontWeight.SemiBold else FontWeight.Normal), maxLines = 1)
+                BasicText(name, style = swatchStyle(on), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
 
-@Composable
-internal fun ValueButton(label: String, muted: Boolean = false, icon: String = Glyphs.CHEVRON, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(4.dp)
-    // The touch area is the full row height; the button itself is drawn 48 dp tall.
-    Box(Modifier.height(TOUCH_H).tap(label, onClick = onClick), contentAlignment = Alignment.Center) {
-        Row(
-            Modifier
-                .height(CONTROL_H)
-                .widthIn(min = 72.dp, max = 280.dp)
-                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.03f))), shape)
-                .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
-                .padding(start = 20.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            BasicText(
-                label,
-                style = ts(22, FontWeight.Medium, if (muted) Ink.hint else Ink.text),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Glyph(icon, 20.dp, if (muted) Ink.hint else Ink.soft, stroke = 2.2f)
-        }
-    }
-}
+private fun swatchStyle(on: Boolean) = text(TypeScale.body, Palette.inkText, if (on) FontWeight.SemiBold else FontWeight.Normal)
 
 /**
- * The one accent key on a row or sheet line: opens Android's page where Imola Deck is given the
- * access that line needs. It leaves Imola Deck, so it carries the "open" arrow. Drawn [drawn] tall;
- * its touch area is the full 76 dp.
+ * The key at the end of a Settings row: a FlatKey with the value or action and a trailing glyph,
+ * CHEVRON for a page or chooser inside Imola Deck, OPEN for one of Android's pages. 72 to 280 wide;
+ * a long app name ends in "…". [muted] is quieter but still active (Reset).
  */
 @Composable
-internal fun AllowKey(drawn: Dp = CONTROL_H, onClick: () -> Unit) {
-    val p = LocalPrefs.current
-    val accent = p.accent
-    val night = Night.on
-    val shape = RoundedCornerShape(4.dp)
-    val band = AccentFill.sheetButton(accent, night)
-    val ink = AccentFill.label(accent, night, if (night) Ink.strong else Color.White)
-    Box(Modifier.height(TOUCH_H).tap("Allow notification access", onClick = onClick), contentAlignment = Alignment.Center) {
-        Row(
-            Modifier
-                .height(drawn)
-                .background(Brush.verticalGradient(listOf(band.top, band.bottom)), shape)
-                .border(1.dp, accent.mix(Color.White, 0.3f).copy(alpha = 0.6f), shape)
-                .padding(start = 20.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            BasicText("Allow", style = ts(22, FontWeight.SemiBold, ink), maxLines = 1)
-            Glyph(Glyphs.OPEN, 20.dp, ink, stroke = 2.2f)
-        }
-    }
+private fun ValueButton(label: String, muted: Boolean = false, glyph: String = Glyphs.CHEVRON, onClick: () -> Unit) {
+    FlatKey(glyph, label, fit = FlatKeyFit.Value, trailing = true, muted = muted, onClick = onClick)
 }
 
-/** A dimmed backdrop and a centred sheet; tapping outside closes it. */
-@Composable
-internal fun SheetFrame(
-    title: String,
-    icon: String,
-    width: Int,
-    /** A share of the screen's height, for a sheet with a list in it. Left out, the sheet is as tall as what is in it. */
-    height: Float? = null,
-    /** Room kept clear above and below, for a sheet drawn over the whole screen. */
-    margin: Dp = 0.dp,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val st = LocalLauncher.current
-    Box(
-        Modifier.fillMaxSize().background(Color(0xCC000000)).tapGuard().tap("Close") { st.sheet = null }.padding(vertical = margin),
-        contentAlignment = Alignment.Center,
-    ) {
-        TabbedPanel(
-            title,
-            icon,
-            primary = false,
-            solid = true,
-            modifier = Modifier.width(width.dp)
-                .then(if (height != null) Modifier.fillMaxHeight(height) else Modifier.height(IntrinsicSize.Min))
-                .swallowTaps(),
-            panelModifier = if (height == null) Modifier.wrapContentHeight() else Modifier,
-            onTitleClick = { st.sheet = null },
-            content = content,
-        )
-    }
-}
-
-@Composable
-internal fun SheetButton(label: String, primary: Boolean, modifier: Modifier = Modifier, icon: String? = null, onClick: () -> Unit) {
-    val p = LocalPrefs.current
-    val accent = p.accent
-    val shape = RoundedCornerShape(6.dp)
-    val night = Night.on
-    val band = AccentFill.sheetButton(accent, night)
-    val text = if (primary) AccentFill.label(accent, night, if (night) Ink.strong else Color.White) else Ink.text
-    Box(
-        modifier
-            .height(60.dp)
-            .widthIn(min = 140.dp)
-            .background(
-                if (primary) {
-                    Brush.verticalGradient(listOf(band.top, band.bottom))
-                } else {
-                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.04f)))
-                },
-                shape,
-            )
-            .border(1.dp, if (primary) accent.mix(Color.White, 0.3f).copy(alpha = 0.6f) else Color.White.copy(alpha = 0.16f), shape)
-            .tap(label, onClick = onClick)
-            .padding(horizontal = 24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BasicText(label, style = ts(22, if (primary) FontWeight.SemiBold else FontWeight.Medium, text), maxLines = 1)
-            if (icon != null) Glyph(icon, 20.dp, text, stroke = 2.2f)
-        }
-    }
-}
-
+/** A question with one answer, closed by Cancel or a tap outside. */
 @Composable
 private fun Confirm(title: String, body: String, action: String, onConfirm: () -> Unit) {
     val st = LocalLauncher.current
-    SheetFrame(title, Glyphs.SLIDERS, 600) {
-        Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            BasicText(body, style = ts(22, color = Ink.text).copy(lineHeight = 30.sp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End)) {
-                SheetButton("Cancel", primary = false) { st.sheet = null }
-                SheetButton(action, primary = true, onClick = onConfirm)
-            }
-        }
-    }
+    ConfirmSheet(title, body, action, onDismiss = { st.sheet = null }, onConfirm = onConfirm)
 }
 
 /**
@@ -993,21 +711,21 @@ private fun Confirm(title: String, body: String, action: String, onConfirm: () -
 private fun BarSetup(onDone: () -> Unit) {
     val p = LocalPrefs.current
     val ctx = LocalContext.current
-    // At Large text the four points are taller, so the sheet is set a little tighter to keep
-    // everything on screen. If a unit still has no room, the points scroll and the buttons stay.
-    val tight = p.largeText
-    SheetFrame("Menu bar in other apps", Glyphs.CARD, 820) {
+    // Under the menu bar and the strip there are 430 of height for the sheet, so it is set tight
+    // (the spacing it used to have only at Large text): the four points just fit at Medium. If they
+    // don't (Large text, a taller status bar), the points scroll and the buttons stay.
+    Sheet("Menu bar in other apps", Glyphs.CARD, Dims.sizeSheetBarSetup, onClose = onDone) {
         Column(
             Modifier.fillMaxWidth().padding(
-                start = 26.dp,
-                end = 26.dp,
-                top = if (tight) 14.dp else 20.dp,
-                bottom = if (tight) 16.dp else 22.dp,
+                start = Dims.space26,
+                end = Dims.space26,
+                top = Dims.space14,
+                bottom = Dims.space16,
             ),
         ) {
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(if (tight) 10.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(Dims.space10),
             ) {
                 BarPoint(
                     Glyphs.CARD,
@@ -1019,7 +737,7 @@ private fun BarSetup(onDone: () -> Unit) {
                 )
                 BarPoint(
                     Glyphs.CAMERA,
-                    "It should hide for the reverse camera and CarPlay. Check that, parked, before you drive with it on.",
+                    "It should hide for the reverse camera, CarPlay and Android Auto. Check that, parked, before you drive with it on.",
                 )
                 BarPoint(
                     Glyphs.LOCK,
@@ -1027,14 +745,15 @@ private fun BarSetup(onDone: () -> Unit) {
                 )
             }
             Row(
-                Modifier.fillMaxWidth().padding(top = if (tight) 16.dp else 28.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End),
+                Modifier.fillMaxWidth().padding(top = Dims.space16),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dims.space16, Alignment.End),
             ) {
-                SheetButton("Not now", primary = false) {
+                FlatKey(Glyphs.CLOSE, "Not now", size = FlatKeySize.Sheet) {
                     p.barWanted = false
                     onDone()
                 }
-                SheetButton("Open Accessibility", primary = true, icon = Glyphs.OPEN) {
+                PrimaryButton("Open Accessibility", size = ButtonSize.Sheet, glyph = Glyphs.OPEN, trailing = true) {
                     p.barWanted = true
                     onDone()
                     // With the one-time step from a computer already done, Imola Deck can switch it on itself.
@@ -1046,30 +765,29 @@ private fun BarSetup(onDone: () -> Unit) {
 }
 
 @Composable
-private fun BarPoint(icon: String, text: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Glyph(icon, 26.dp, Ink.sec, modifier = Modifier.padding(top = 2.dp))
-        BasicText(text, style = ts(22).copy(lineHeight = (TextScale.scaled(22) * 1.32f).sp), modifier = Modifier.weight(1f))
+private fun BarPoint(icon: String, words: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Dims.space16)) {
+        Glyph(icon, Dims.space26, Palette.inkSec, modifier = Modifier.padding(top = Dims.space2))
+        BasicText(words, style = sheetTextStyle(), modifier = Modifier.weight(1f))
     }
 }
 
 /**
  * Settings › Unit: a tile for each of the unit's own pages that this unit really has, and This unit,
- * which opens the sheet of what Imola Deck reads from it (see ThisUnit.kt). Leaving Imola Deck is marked with the "open" arrow.
- * The whole tab waits while the car moves: every one of these pages is a long look away.
+ * which opens the sheet of what Imola Deck reads from it (see ThisUnit.kt). Leaving Imola Deck is
+ * marked with the "open" arrow.
  */
 @Composable
-private fun UnitGrid(locked: Boolean) {
+private fun UnitGrid() {
     val st = LocalLauncher.current
     val p = LocalPrefs.current
     val ctx = LocalContext.current
-    val toast = LocalToast.current
     val pages = remember(st.apps, p.vehiclePkg) { UnitPage.values().filter { UnitPages.intent(ctx, it, st.apps, p) != null } }
     // null stands for This unit, which is always first.
     val cells: List<UnitPage?> = listOf<UnitPage?>(null) + pages
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dims.space14)) {
         for (r in 0 until 3) {
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dims.space14)) {
                 for (c in 0 until 3) {
                     val i = r * 3 + c
                     if (i >= cells.size) {
@@ -1082,12 +800,10 @@ private fun UnitGrid(locked: Boolean) {
                         sub = page?.sub ?: "What Imola Deck reads",
                         icon = page?.icon ?: Glyphs.CARD,
                         leaves = page != null,
-                        locked = locked,
                     ) {
                         when {
-                            locked -> toast.show("Stop the car to open this")
                             page == null -> st.sheet = Sheet.THIS_UNIT
-                            !UnitPages.open(ctx, page, st.apps, p) -> toast.show("This unit didn’t open it")
+                            !UnitPages.open(ctx, page, st.apps, p) -> st.say("This unit didn’t open it")
                         }
                     }
                 }
@@ -1097,141 +813,87 @@ private fun UnitGrid(locked: Boolean) {
 }
 
 @Composable
-private fun RowScope.UnitTile(title: String, sub: String, icon: String, leaves: Boolean, locked: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(4.dp)
-    val quiet = Ink.sec
-    Box(
-        Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.025f))), shape)
-            .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
-            .tap(if (locked) "$title, locked while driving" else title, onClick = onClick),
-    ) {
+private fun RowScope.UnitTile(title: String, sub: String, icon: String, leaves: Boolean, onClick: () -> Unit) {
+    InsetCard(Modifier.weight(1f).fillMaxHeight(), onClick = onClick, a11y = title) {
         Column(
-            Modifier.fillMaxSize().alpha(if (locked) 0.42f else 1f).padding(horizontal = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+            Modifier.fillMaxSize().padding(horizontal = Dims.space22),
+            verticalArrangement = Arrangement.spacedBy(Dims.space6, Alignment.CenterVertically),
         ) {
-            Glyph(icon, 34.dp, Ink.strong, stroke = 1.7f)
-            BasicText(title, style = ts(28, FontWeight.Medium).copy(lineHeight = 32.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(sub, style = ts(20, color = quiet).copy(lineHeight = 24.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Glyph(icon, Dims.insetCardGlyph, Palette.inkStrong, stroke = 1.7f)
+            BasicText(title, style = unitTileTitleStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(sub, style = unitTileSubStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Glyph(
-            when {
-                locked -> Glyphs.LOCK
-                leaves -> Glyphs.OPEN
-                else -> Glyphs.CHEVRON
-            },
-            22.dp,
-            quiet,
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp),
-            stroke = if (leaves && !locked) 2f else 2.2f,
+            if (leaves) Glyphs.OPEN else Glyphs.CHEVRON,
+            Dims.insetCardCorner,
+            Palette.inkSec,
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = Dims.space16, end = Dims.space16),
+            stroke = if (leaves) 2f else 2.2f,
         )
     }
 }
+
+private fun unitTileTitleStyle() = text(TypeScale.title, Palette.inkText)
+
+private fun unitTileSubStyle() = text(TypeScale.body, Palette.inkSec)
+
+/** About's share of the screen's height: it scrolls. */
+private const val ABOUT_HEIGHT = 0.96f
 
 @Composable
 private fun About(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    val texts = remember {
-        fun raw(id: Int) = ctx.resources.openRawResource(id).bufferedReader().use { it.readText() }
-        listOf(
-            "Imola Deck" to "Copyright 2026 hiruna-e46. Licensed under the Apache License, Version 2.0 (below).",
-            "Barlow typeface" to raw(R.raw.ofl_barlow),
-            "AndroidX, Jetpack Compose, Kotlin and kotlinx.coroutines" to
-                "Copyright The Android Open Source Project, JetBrains s.r.o. and contributors. " +
-                "Licensed under the Apache License, Version 2.0:\n\n" + raw(R.raw.apache_2_0),
-        )
+    // The licence texts are files: read them off the main thread, once, as the sheet opens.
+    val texts by produceState(emptyList<Pair<String, String>>()) {
+        value = withContext(Dispatchers.IO) {
+            fun raw(id: Int) = ctx.resources.openRawResource(id).bufferedReader().use { it.readText() }
+            listOf(
+                "Imola Deck" to "Copyright 2026 hiruna-e46. Licensed under the Apache License, Version 2.0 (below).",
+                "Barlow typeface" to raw(R.raw.ofl_barlow),
+                "AndroidX, Jetpack Compose, Kotlin and kotlinx.coroutines" to
+                    "Copyright The Android Open Source Project, JetBrains s.r.o. and contributors. " +
+                    "Licensed under the Apache License, Version 2.0:\n\n" + raw(R.raw.apache_2_0),
+            )
+        }
     }
     // Read once as the sheet opens, not on every speed reading while it is showing.
     val signals = remember { UnitData.detected() }
-    Box(
-        Modifier.fillMaxSize().background(Color(0xCC000000)).tapGuard().tap("Close", onClick = onDismiss),
-        contentAlignment = Alignment.Center,
-    ) {
-        TabbedPanel(
-            "About Imola Deck",
-            Glyphs.FILES,
-            primary = false,
-            solid = true,
-            modifier = Modifier.width(760.dp).fillMaxHeight(0.96f).swallowTaps(),
-            onTitleClick = onDismiss,
+    val version = remember { versionName(ctx) }
+    Sheet("About Imola Deck", Glyphs.FILES, Dims.sizeSheetM, onClose = onDismiss, heightFraction = ABOUT_HEIGHT) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Dims.space24, vertical = Dims.space16),
         ) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp)) {
-                Fact("Version", versionName(ctx))
-                Fact("Head unit", "${socName()} · Android ${androidVersion()} (API ${Build.VERSION.SDK_INT})")
-                Fact("Car signals", signals)
-                BasicText(
-                    DISCLAIMER,
-                    style = ts(17, color = Ink.sec).copy(lineHeight = 24.sp),
-                    modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
-                )
-                BasicText(
-                    "Open-source licences",
-                    style = ts(24, FontWeight.SemiBold),
-                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
-                )
-                texts.forEach { (title, body) ->
-                    BasicText(title, style = ts(21, FontWeight.SemiBold), modifier = Modifier.padding(top = 10.dp, bottom = 8.dp))
-                    BasicText(body.trim(), style = ts(15, color = Ink.soft))
-                }
+            Fact("Version", version)
+            Fact("Head unit", "${socName()} · Android ${androidVersion()} (API ${Build.VERSION.SDK_INT})")
+            Fact("Car signals", signals)
+            BasicText(DISCLAIMER, style = disclaimerStyle(), modifier = Modifier.padding(top = Dims.space14, bottom = Dims.space6))
+            SectionHeading("Open-source licences", Modifier.padding(top = Dims.space10))
+            texts.forEach { (title, body) ->
+                BasicText(title, style = licenceTitleStyle(), modifier = Modifier.padding(top = Dims.space10, bottom = Dims.space8))
+                BasicText(body.trim(), style = licenceStyle())
             }
         }
     }
 }
+
+private fun disclaimerStyle() = text(TypeScale.body, Palette.inkSec)
+
+private fun licenceTitleStyle() = text(TypeScale.body, Palette.inkText, FontWeight.SemiBold)
+
+/** The licence text under each title: secondary text, in the same grey as the disclaimer above it. */
+private fun licenceStyle() = text(TypeScale.body, Palette.inkSec)
 
 @Composable
 private fun Fact(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        BasicText(label, style = ts(22, color = Ink.hint), modifier = Modifier.width(170.dp))
-        BasicText(value, style = ts(22, FontWeight.Medium), modifier = Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth().padding(vertical = Dims.space6), horizontalArrangement = Arrangement.spacedBy(Dims.space16)) {
+        BasicText(label, style = factLabelStyle(), modifier = Modifier.width(Dims.infoRowsFactLabelW))
+        BasicText(value, style = factValueStyle(), modifier = Modifier.weight(1f))
     }
 }
 
-@Composable
-private fun AppPicker(title: String, apps: List<AppEntry>, onDismiss: () -> Unit, onPick: (AppEntry) -> Unit) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color(0xCC000000))
-            .tapGuard()
-            .tap("Close", onClick = onDismiss),
-        contentAlignment = Alignment.Center,
-    ) {
-        TabbedPanel(
-            title,
-            Glyphs.APPS,
-            primary = false,
-            solid = true,
-            modifier = Modifier.width(560.dp).fillMaxHeight(0.96f).swallowTaps(),
-        ) {
-            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-                items(apps, key = { it.key }) { app ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(76.dp)
-                            .drawBehind {
-                                drawLine(Ink.line, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f)
-                            }
-                            .tap(app.label) { onPick(app) }
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        val icon = app.icon
-                        if (icon != null) {
-                            Image(icon, contentDescription = null, modifier = Modifier.size(44.dp))
-                        } else {
-                            Spacer(Modifier.size(44.dp))
-                        }
-                        BasicText(app.label, style = ts(22), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-    }
-}
+private fun factLabelStyle() = text(TypeScale.body, Palette.inkHint)
+
+private fun factValueStyle() = text(TypeScale.body, Palette.inkText, FontWeight.Medium)
 
 private const val DISCLAIMER =
     "Imola Deck is an independent, unofficial, non-commercial project. It is not affiliated with, endorsed by, " +
@@ -1240,12 +902,3 @@ private const val DISCLAIMER =
         "Apple CarPlay is a trademark of Apple Inc. Android and Android Auto are trademarks of Google LLC. " +
         "Bluetooth is a trademark of Bluetooth SIG, Inc. Wi-Fi is a trademark of Wi-Fi Alliance. " +
         "Imola Deck contains no BMW software, logos, icons or fonts."
-
-@Composable
-internal fun Heading(text: String) {
-    BasicText(
-        text.uppercase(),
-        style = ts(16, FontWeight.SemiBold, Ink.sec).copy(letterSpacing = 0.06.em),
-        modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
-    )
-}

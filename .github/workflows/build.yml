@@ -104,6 +104,12 @@ jobs:
       - name: Check the format
         run: tools/check.sh
 
+      # ui/theme/Palette.kt, Dims.kt, TypeScale.kt, MotionTokens.kt and AccentTokensTest.kt are made
+      # from design/tokens.json. A hand edit to one of them, or a tokens.json change without running
+      # the generator, fails here.
+      - name: Check the generated tokens
+        run: python3 tools/gen_tokens.py --check
+
       # The baseline profile names the app's package. If the two drift apart the profile matches no
       # class and does nothing, and the APK check further down would still pass.
       - name: Check the names agree

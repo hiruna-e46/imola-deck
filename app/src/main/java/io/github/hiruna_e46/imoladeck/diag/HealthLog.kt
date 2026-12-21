@@ -34,9 +34,7 @@ import java.util.concurrent.locks.ReentrantLock
  * - STALL: the main thread blocked for 2 s or more (the screen froze), with where it was stuck.
  * - ERROR: problems Imola Deck caught and survived (a setting it couldn't read, say).
  * - LOG:   warnings and errors Android itself wrote for Imola Deck's process (its own logcat).
- * - LIFE:  the launcher's screen being created, shown, hidden; low-memory warnings.
- * - DRIVE: the car starting to move and coming to rest, as the Settings lock sees it (the two
- *          words only: no speed, no place).
+ * - LIFE:  the launcher's screen being created, shown, hidden; Android running short of memory.
  * - SCREEN, PREF: which Imola Deck screen is showing and which setting changed, for context.
  *
  * Android 9 doesn't let an app read other apps' crashes (that needs adb), so this covers Imola Deck
@@ -140,12 +138,7 @@ object HealthLog {
 
     /** A changed setting. Personal text is left out. */
     fun pref(key: String, value: Any?) {
-        if (key.startsWith("car_") || key.startsWith("last_") || key == "day_brightness" || key == "driver_seeded" ||
-            // Notes of what the unit has shown, not settings the driver changed.
-            key.startsWith("seen_") || key == "signal_starts"
-        ) {
-            return
-        }
+        if (!loggable(key)) return
         add("PREF", "$key = $value")
     }
 
@@ -310,11 +303,7 @@ object HealthLog {
         })
         a.registerComponentCallbacks(object : ComponentCallbacks2 {
             override fun onTrimMemory(level: Int) {
-                if (level >=
-                    ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
-                ) {
-                    add("LIFE", "Android asked Imola Deck to free memory (level $level)")
-                }
+                trimNote(level)?.let { add("LIFE", it) }
             }
             override fun onConfigurationChanged(newConfig: Configuration) = add(
                 "LIFE",
@@ -332,4 +321,38 @@ object HealthLog {
     } catch (_: Exception) {
         "?"
     }
+}
+
+/**
+ * Whether a changed setting goes into the log as a PREF line. Left out: personal text (My car's
+ * lines), the app's own notes of times and of what the unit has shown, and the record of which
+ * apps were opened from Imola Deck (the "app_launch…" keys behind All apps' most used): that is
+ * the driver's own use of the unit, and the log ends up in saved reports.
+ */
+internal fun loggable(key: String): Boolean = when {
+    key.startsWith("car_") || key.startsWith("last_") -> false
+
+    key == "day_brightness" || key == "driver_seeded" -> false
+
+    // Notes of what the unit has shown, not settings the driver changed.
+    key.startsWith("seen_") || key == "signal_starts" -> false
+
+    // Which apps were opened, and when (All apps' most used).
+    key.startsWith("app_launch") -> false
+
+    else -> true
+}
+
+/**
+ * The health log's words for Android's onTrimMemory [level], or null for a level that says nothing
+ * about memory. TRIM_MEMORY_UI_HIDDEN (20) only means the launcher went behind another app, which
+ * happens at every app opened from it (LIFE already logs "hidden"), so it is not logged. 5, 10 and
+ * 15 arrive while Imola Deck is running and Android is short of memory; 40, 60 and 80 while it is
+ * in the background, the last being the one before Android closes it.
+ */
+internal fun trimNote(level: Int): String? = when {
+    level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> null
+    level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> "Android asked Imola Deck to free memory in the background (level $level)"
+    level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE -> "Android is short of memory while Imola Deck runs (level $level)"
+    else -> null
 }
