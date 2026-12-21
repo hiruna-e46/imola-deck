@@ -374,7 +374,7 @@ private fun SystemSection(ctx: Context) {
     SettingRow(
         "Menu bar in other apps",
         when {
-            barOn -> "On by default. Hides for the reverse camera"
+            barOn -> "Over other apps. Hides for the reverse camera, CarPlay and Android Auto"
             p.barWanted -> "Waiting for Android’s Accessibility switch"
             else -> "Back, Home and the clock over other apps"
         },
@@ -737,7 +737,7 @@ private fun BarSetup(onDone: () -> Unit) {
                 )
                 BarPoint(
                     Glyphs.CAMERA,
-                    "It should hide for the reverse camera and CarPlay. Check that, parked, before you drive with it on.",
+                    "It should hide for the reverse camera, CarPlay and Android Auto. Check that, parked, before you drive with it on.",
                 )
                 BarPoint(
                     Glyphs.LOCK,

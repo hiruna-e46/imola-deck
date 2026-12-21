@@ -202,9 +202,13 @@ class BarService : AccessibilityService() {
     private fun hidesFor(pkg: String): Boolean =
         pkg == packageName || pkg in ALWAYS_HIDE || pkg == prefs.carplayPkg || pkg == phoneGuess() || pkg in hideList(prefs)
 
-    /** The phone app the Phone tile opens when none has been chosen (the same guess the launcher makes). */
+    /**
+     * The unit's phone app (CarPlay, Android Auto, or one app for both) when none has been chosen: the
+     * same guess the launcher makes. Hidden over for an iPhone and an Android phone alike, so the bar
+     * stays out of Android Auto before the driver has picked its app.
+     */
     private fun phoneGuess(): String? {
-        if (prefs.carplayPkg.isNotBlank() || prefs.phoneType == "android") return null
+        if (prefs.carplayPkg.isNotBlank()) return null
         return AppRepo.guess(AppRepo.last, "carplay")?.pkg
     }
 
