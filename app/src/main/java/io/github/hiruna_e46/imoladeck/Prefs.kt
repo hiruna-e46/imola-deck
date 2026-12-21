@@ -90,8 +90,7 @@ class Prefs(context: Context) {
     var appLaunches: String
         get() = sp.getString(KEY_APP_LAUNCHES, "") ?: ""
         set(value) {
-            // TODO(WP4): add key.startsWith("app_launch") to HealthLog.pref's skip list (audit Q5),
-            //  so the history stays out of the log even if this ever becomes an observed stringPref.
+            // HealthLog.loggable also skips "app_launch…" keys, should this ever become an observed pref.
             sp.edit().putString(KEY_APP_LAUNCHES, value).apply()
         }
 

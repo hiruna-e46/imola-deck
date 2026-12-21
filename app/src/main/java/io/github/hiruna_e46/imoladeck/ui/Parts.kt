@@ -630,9 +630,6 @@ fun FramedPanel(
     }
 }
 
-/** Text size › Small: display and title-l at 88% (see text() in Theme.kt). Nothing else shrinks. */
-const val SMALL_TEXT = 0.88f
-
 /**
  * Where a title tab sits: its bar [height] and its [glyph]. The title is 32/38 in every kind, and
  * neither the bar nor the title shrinks at Text size › Small (Large grows the title inside the bar).
@@ -858,8 +855,6 @@ fun TopStrip(
     /** The screen this strip belongs to. Its keys go by this, not by the screen that is showing. */
     screen: Screen,
     title: String? = null,
-    // TODO(WP4): remove. Every strip title is title-l now; kept only while Settings still passes it.
-    @Suppress("UNUSED_PARAMETER") titleSize: Int = 0,
     afterTitle: (@Composable () -> Unit)? = null,
     /** False leaves the Quick controls key out (Now playing has its own key there). */
     quickKey: Boolean = true,

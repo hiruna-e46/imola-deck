@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import io.github.hiruna_e46.imoladeck.AppEntry
 import io.github.hiruna_e46.imoladeck.AppRepo
 import io.github.hiruna_e46.imoladeck.Prefs
-import io.github.hiruna_e46.imoladeck.SELF_SETTINGS
 import io.github.hiruna_e46.imoladeck.UnitData
 import io.github.hiruna_e46.imoladeck.launchApp
 import io.github.hiruna_e46.imoladeck.ui.theme.Dims
@@ -60,9 +59,6 @@ enum class Sheet {
     DEFAULT_HOME,
     RESET,
     ABOUT,
-
-    // TODO(WP4): LICENCES is never opened (About shows the licences); delete it once SettingsScreen stops naming it.
-    LICENCES,
     PICK_CARPLAY,
     PICK_RADIO,
     PICK_VEHICLE,
@@ -424,7 +420,6 @@ fun RoleChooser(role: String) {
     val st = LocalLauncher.current
     val p = LocalPrefs.current
     val ctx = LocalContext.current
-    val apps = remember(st.apps) { st.apps.filter { it.pkg != SELF_SETTINGS } }
     val iphone = p.phoneType == "iphone"
     val radio = role == "radio"
     AppChooser(
@@ -434,7 +429,7 @@ fun RoleChooser(role: String) {
             else -> "Choose the phone app"
         },
         glyph = if (radio) Glyphs.RADIO else phoneGlyph(p),
-        apps = apps,
+        apps = st.apps,
         kind = ChooserKind.Role,
         intro = when {
             radio -> "The radio app isn’t on this unit any more, or was renamed. Pick the app the Radio tile opens."

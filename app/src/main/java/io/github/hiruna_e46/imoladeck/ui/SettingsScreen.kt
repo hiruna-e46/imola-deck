@@ -3,11 +3,6 @@ package io.github.hiruna_e46.imoladeck.ui
 import android.content.Context
 import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -53,12 +47,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.hiruna_e46.imoladeck.AppEntry
 import io.github.hiruna_e46.imoladeck.AppRepo
 import io.github.hiruna_e46.imoladeck.Night
 import io.github.hiruna_e46.imoladeck.Prefs
 import io.github.hiruna_e46.imoladeck.R
-import io.github.hiruna_e46.imoladeck.SELF_SETTINGS
 import io.github.hiruna_e46.imoladeck.UnitData
 import io.github.hiruna_e46.imoladeck.UnitPage
 import io.github.hiruna_e46.imoladeck.UnitPages
@@ -184,7 +176,7 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
                         st.say("Settings reset")
                     }
 
-                    Sheet.ABOUT, Sheet.LICENCES -> About(onDismiss = { st.sheet = null })
+                    Sheet.ABOUT -> About(onDismiss = { st.sheet = null })
 
                     Sheet.PICK_CARPLAY, Sheet.PICK_RADIO, Sheet.PICK_VEHICLE -> {
                         val sheet = st.sheet!!
@@ -193,7 +185,8 @@ fun ColumnScope.SettingsScreen(onRequestHome: () -> Unit) {
                             Sheet.PICK_RADIO -> "Radio app"
                             else -> "Car settings app"
                         }
-                        AppPicker(title, st.apps.filter { it.pkg != SELF_SETTINGS }, onDismiss = { st.sheet = null }) { app ->
+                        // Settings › Apps: the same rows as the Home role chooser.
+                        AppChooser(title, Glyphs.APPS, st.apps, ChooserKind.Picker, onDismiss = { st.sheet = null }) { app ->
                             when (sheet) {
                                 Sheet.PICK_CARPLAY -> p.carplayPkg = app.pkg
                                 Sheet.PICK_RADIO -> p.radioPkg = app.pkg
@@ -566,13 +559,6 @@ private fun SettingRow(title: String, sub: String?, last: Boolean = false, contr
     }
 }
 
-/** The old switch, kept only until the first run moves to [Switch]. */
-@Deprecated("Use Switch(on, label) { }", ReplaceWith("Switch(on, label, onChange = onChange)"))
-@Composable
-internal fun Toggle(on: Boolean, onChange: (Boolean) -> Unit) {
-    Switch(on, if (on) "On" else "Off", onChange = onChange)
-}
-
 /** The Settings tabs "Imola Deck" / "Unit" fill the strip's 56 dp; every other group is drawn 48 dp tall. */
 @Composable
 internal fun Segmented(
@@ -927,12 +913,6 @@ private fun factLabelStyle() = text(TypeScale.body, Palette.inkHint)
 
 private fun factValueStyle() = text(TypeScale.body, Palette.inkText, FontWeight.Medium)
 
-/** Settings › Apps: choose the app behind a tile. The same rows as the Home role chooser. */
-@Composable
-private fun AppPicker(title: String, apps: List<AppEntry>, onDismiss: () -> Unit, onPick: (AppEntry) -> Unit) {
-    AppChooser(title, Glyphs.APPS, apps, ChooserKind.Picker, onDismiss = onDismiss, onPick = onPick)
-}
-
 private const val DISCLAIMER =
     "Imola Deck is an independent, unofficial, non-commercial project. It is not affiliated with, endorsed by, " +
         "sponsored by or approved by BMW AG, any BMW Group company, Apple or Google. BMW, iDrive and related names " +
@@ -940,46 +920,3 @@ private const val DISCLAIMER =
         "Apple CarPlay is a trademark of Apple Inc. Android and Android Auto are trademarks of Google LLC. " +
         "Bluetooth is a trademark of Bluetooth SIG, Inc. Wi-Fi is a trademark of Wi-Fi Alliance. " +
         "Imola Deck contains no BMW software, logos, icons or fonts."
-
-// ---------------------------------------------------------------------------------------------
-// Old shared parts, kept only until their last callers in other files move (the clean-up package
-// deletes them).
-
-/** The old note pill. MainActivity moves to MessageBandHost; Settings already says through the launcher. */
-@Deprecated("Use the message band: LauncherState.say(...) and MessageBandHost")
-@Composable
-internal fun Toast(message: String?, modifier: Modifier) {
-    var last by remember { mutableStateOf("") }
-    if (message != null) last = message
-    AnimatedVisibility(message != null, modifier, enter = fadeIn(), exit = fadeOut()) {
-        // Radius 12 and shadow 12 are the old pill's own (their tokens are retired with it).
-        val shape = RoundedCornerShape(12.dp)
-        Box(
-            Modifier
-                .shadow(12.dp, shape)
-                .background(Palette.surfaceToast, shape)
-                .border(HAIRLINE, Palette.lineStrong, shape)
-                .padding(horizontal = Dims.space24, vertical = Dims.space14),
-        ) {
-            BasicText(last, style = text(TypeScale.body, Palette.inkStrong, FontWeight.Medium))
-        }
-    }
-}
-
-/** The old sheet button. All apps' Rename sheet goes with editing; every other sheet uses PrimaryButton / FlatKey. */
-@Deprecated("Use PrimaryButton (primary) or FlatKey (Cancel, Not now)")
-@Composable
-internal fun SheetButton(label: String, primary: Boolean, modifier: Modifier = Modifier, icon: String? = null, onClick: () -> Unit) {
-    if (primary) {
-        PrimaryButton(label, modifier, size = ButtonSize.Sheet, glyph = icon, trailing = true, onClick = onClick)
-    } else {
-        FlatKey(icon ?: Glyphs.CLOSE, label, modifier, size = FlatKeySize.Sheet, fit = FlatKeyFit.Paired, onClick = onClick)
-    }
-}
-
-/** The old upper-case heading. My car moves to SectionHeading. */
-@Deprecated("Use SectionHeading", ReplaceWith("SectionHeading(text)"))
-@Composable
-internal fun Heading(text: String) {
-    SectionHeading(text)
-}

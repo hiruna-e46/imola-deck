@@ -24,26 +24,6 @@ val Barlow = FontFamily(
 fun Color.mix(other: Color, t: Float): Color = lerp(this, other, t)
 
 /**
- * Text colours, kept for the screens that have not moved to [Palette] yet: each one forwards to
- * the token of the same name (`Ink.text` is `Palette.inkText`). Same values, day and night.
- */
-@Deprecated("Use Palette.ink*", ReplaceWith("Palette", "io.github.hiruna_e46.imoladeck.ui.theme.Palette"))
-object Ink {
-    val text: Color get() = Palette.inkText
-    val strong: Color get() = Palette.inkStrong
-    val bright: Color get() = Palette.inkBright
-    val sec: Color get() = Palette.inkSec
-    val soft: Color get() = Palette.inkSoft
-    val muted: Color get() = Palette.inkMuted
-    val hint: Color get() = Palette.inkHint
-    val faint: Color get() = Palette.inkFaint
-
-    /** The old app picker's row dividers; goes with them (the AppChooser has none). */
-    @Deprecated("AppChooser rows have no dividers")
-    val line = Color(0xFF26292E)
-}
-
-/**
  * Settings › Display › Text size, applied by [text]. The screen's own font scale is left alone:
  * changing it crashes the launcher on the AC8257.
  */
@@ -55,23 +35,13 @@ object TextScale {
         prefs?.largeText == true -> LARGE_TEXT
         else -> 1f
     }
-
-    /** [size] at the chosen Text size, never under [TEXT_FLOOR] for text at or over it. */
-    @Deprecated("Use text(TypeScale.x)")
-    @Suppress("DEPRECATION")
-    fun scaled(size: Int): Float = (size * factor).let { if (size >= TEXT_FLOOR) maxOf(it, TEXT_FLOOR.toFloat()) else it }
 }
 
-/** Text size › Large: every style 15% bigger. (Small, [SMALL_TEXT], is in Parts.kt until the title bars move.) */
+/** Text size › Large: every style 15% bigger. */
 const val LARGE_TEXT = 1.15f
 
-@Deprecated("The floor is the type scale itself: nothing under TypeScale.body")
-const val TEXT_FLOOR = 20
-
-@Deprecated("Use text(TypeScale.x)")
-@Suppress("DEPRECATION")
-fun ts(size: Int, weight: FontWeight = FontWeight.Normal, color: Color = Ink.text) =
-    TextStyle(fontFamily = Barlow, fontSize = TextScale.scaled(size).sp, fontWeight = weight, color = color)
+/** Text size › Small: display and title-l at 88% (see [text]). Nothing else shrinks. */
+const val SMALL_TEXT = 0.88f
 
 /**
  * A type style at the chosen Text size. Medium is the table in tokens.json; Large is x1.15 for every

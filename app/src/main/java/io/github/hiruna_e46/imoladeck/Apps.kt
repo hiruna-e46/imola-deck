@@ -102,14 +102,6 @@ private val MAIN_APPS = listOf(
     MainApp("settings", Face(Glyphs.GEAR), listOf("com.android.settings"), emptyList()),
 )
 
-/**
- * Imola Deck's own Settings, as an app entry. All apps no longer lists it (Settings opens from Quick
- * controls), but the pickers still leave it out by this name.
- */
-// TODO(WP4): dead (audit Q23): no AppEntry.pkg can equal it (the load skips Imola Deck itself). Delete it
-//  with its checks in Home.kt (RoleChooser), SettingsScreen.kt (app picker) and UnitPages.kt.
-const val SELF_SETTINGS = "io.github.hiruna_e46.imoladeck/settings"
-
 private data class Match(val main: MainApp, val score: Int)
 
 object AppRepo {
@@ -212,7 +204,7 @@ object AppRepo {
     }
 
     fun launch(context: Context, pkg: String, cls: String? = null): Boolean {
-        if (pkg.isBlank() || pkg == SELF_SETTINGS) return false
+        if (pkg.isBlank()) return false
         val intent = if (!cls.isNullOrBlank()) {
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(ComponentName(pkg, cls))
         } else {
