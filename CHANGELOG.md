@@ -10,9 +10,10 @@ This will be 0.2.0, the first public release.
 - Home: Radio, All apps, a phone tile (Apple CarPlay, Android Auto or Phone) and a My car tile
   with your own text and photo, under the menu bar.
 - The menu bar on every screen, Home included: the time and date, Wi-Fi and Bluetooth marks, and
-  Quick controls, Back and Home keys on the driver's side. Home is underlined on Home, and Quick
-  controls instead while it is open. The other screens keep a strip under it with their title and their
-  own keys only.
+  Quick controls, Back and Home keys on the driver's side. Quick controls is underlined while it is
+  open. On Imola Deck's other screens the screen's name takes the date's place, so they need no
+  title of their own; Settings keeps its two tabs in a row under the bar. On Now playing, the
+  playing app's name above the song opens that app.
 - Music card: while music plays, from Bluetooth or any app on the unit, the Radio tile shows the
   cover, the song and previous, play and next keys. Needs notification access.
 - Now playing: one screen for every source, with the cover, song, artist, album, progress and
@@ -49,6 +50,10 @@ This will be 0.2.0, the first public release.
   screen. It shows no serial number, Android ID or Bluetooth/Wi-Fi address.
 - Diagnostics (Settings › System): frame timing, the last crash, a Unit check of what the
   launcher can read and do on this unit, and the Discover logger for adding support for a unit.
+  Their keys are clear buttons with one main action each, saves say where the file went (or that
+  it wasn't saved), Clear and Reset ask first, a recording shows in the menu bar and is copied to
+  the unit every 5 minutes, and phone numbers, Bluetooth names and Wi-Fi network names are hidden
+  in logs.
 
 ### Changed
 - Imola Deck is always full screen: its menu bar takes the place of Android's status and
@@ -57,7 +62,8 @@ This will be 0.2.0, the first public release.
   Working and Not seen yet, every message in one band along the bottom of the screen, app faces
   set into the panel, and step dots in the first run.
 - Bigger text: nothing is smaller than 24, and the main text on each screen is 32. Text size ›
-  Large makes every screen bigger; Small now shrinks only the largest titles.
+  Large makes all text 15% bigger and Small 15% smaller, Android's own steps. Title weight now
+  also sets the screen's name in the menu bar.
 - Secondary text (the hint under a setting, sub-labels, captions and status lines) is a quieter
   grey, so the main text stands out.
 - The driving lock is removed: Settings, the My car editor, the first run and All apps no longer

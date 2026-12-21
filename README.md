@@ -82,8 +82,9 @@ the unit's sound page and Night mode. Settings opens from there. It has two tabs
 
 Every screen mirrors for left-hand and right-hand drive. Text is never smaller than 24 (on a
 1024×600 screen), and the main text on each screen is 32; Settings › Display › Text size › Large
-makes it bigger. The menu bar is the exception: it is as tall as the unit's status bar, and its
-text scales with that height.
+makes all of it 15% bigger, and Small 15% smaller. The menu bar is as tall as the unit's status
+bar; its keys grow with that height, while its text stays at 24. On Home it shows the time and
+date; on Imola Deck's other screens the screen's name takes the date's place.
 
 Menu bar in other apps (Settings › System, on by default) draws the same bar over other apps, so
 it is on every screen, also on units with no Back button. It hides for the reverse camera and for

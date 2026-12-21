@@ -110,7 +110,8 @@ counts as not run. A bug found in the car adds a step here in the same change as
 5. Open Quick controls. Switch Bluetooth off and on.
 6. Drive off. Nothing locks or closes: Settings and the My car editor work as they do parked.
 7. The menu bar is at the top of Home, All apps (List, Cards and Grid), Settings, Now playing,
-   the My car editor and the first run, with the right time and date. Its Back key steps back as
+   the My car editor and the first run, with the right time; the date on Home and the first run,
+   the screen's name everywhere else. Its Back key steps back as
    the unit's Back does, its Home key goes Home, and its Quick controls key opens and closes Quick
    controls just under the bar. No key is underlined on Home. Repeat with Text size › Large: nothing
    is cut off, and lists scroll.
@@ -118,8 +119,8 @@ counts as not run. A bug found in the car adds a step here in the same change as
    when you come back. It is not shown over CarPlay or Android Auto.
 9. With another app in front, select reverse while parked. The menu bar must not sit on the
    camera picture.
-10. Save a Discover log. Open it and search for your phone's name, the unit's Bluetooth name and
-    an address.
+10. Save a Discover log. Open it and search for your phone's name, its number, the unit's
+    Bluetooth name, your Wi-Fi network's name and an address.
 
 ### B. Before a release (about twenty minutes more)
 

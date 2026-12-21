@@ -270,30 +270,6 @@ private fun dialScale(d: Float): Float = HOME_RING / DIAL + (1f - HOME_RING / DI
 private fun part(t: Float, from: Float, len: Float): Float = Easings.easingEnter.transform(((t - from) / len).coerceIn(0f, 1f))
 
 /**
- * The List's own header: the title on the far side, where every other screen's TopStrip puts it
- * (left for right-hand drive), in the same style. The dial below it, on the driver's side, is the
- * Home button. The clock and the date are in the menu bar above.
- */
-@Composable
-fun ListHeader() {
-    val p = LocalPrefs.current
-    val st = LocalLauncher.current
-    Row(Modifier.fillMaxWidth().height(Dims.sizeStrip), verticalAlignment = Alignment.CenterVertically) {
-        if (!p.driverRight) Spacer(Modifier.weight(1f))
-        // The title fades in with the List's entrance. In the exit it is gone before Home starts to
-        // fade in at HOME_AT, so it never crosses the Home tab title drawn in the same place.
-        BasicText(
-            "All apps",
-            style = text(TypeScale.titleL, Palette.inkText, FontWeight.Medium),
-            modifier = Modifier.graphicsLayer {
-                alpha = if (st.closingList) part(st.listMotion, HOME_AT, 0.3f) else part(st.listMotion, 0.35f, 0.3f)
-            },
-            maxLines = 1,
-        )
-    }
-}
-
-/**
  * Keys of the List's items. The five most used are also in the A to Z list, and a lazy list needs
  * every key once (a repeated key crashes it), so each group has its own prefix.
  */

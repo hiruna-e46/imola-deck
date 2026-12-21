@@ -3,8 +3,8 @@ package io.github.hiruna_e46.imoladeck.diag
 /**
  * Hides identifiers before anything reaches the Discover screen or a saved log:
  * the unit's serial number, its Android ID and other per-device secrets, the names and
- * passwords held in settings, and every Bluetooth / Wi-Fi hardware address (the unit's own
- * and any phone's).
+ * passwords held in settings, every Bluetooth / Wi-Fi hardware address (the unit's own
+ * and any phone's), and phone numbers and people's names in broadcasts.
  *
  * Addresses are swapped for stable aliases ("[device 1]", "[device 2]"…), so a log still
  * shows which lines are about the same phone without saying which phone it is.
@@ -63,6 +63,34 @@ object Redact {
     private val RISKY_KEY =
         Regex("(?i)(uuid|serial|imei|mac|addr|token|passw|pwd|psk|pin|ssid|name|secret|key|licen[cs]e|[._]sn\$|[._]id\$)")
 
+    /**
+     * Broadcast extras that hold a person's details: a caller's or a contact's number or name, a
+     * paired phone's name (android.bluetooth.device.extra.NAME), a Wi-Fi network (its name, and
+     * Android 9's networkInfo, wifiInfo and extraInfo, whose text holds it). A name of a package,
+     * class, app, file, radio station, track or the like is not a person's and stays, and so do a
+     * track's, a preset's or a channel's number and a headphone's state.
+     */
+    private val PERSON_EXTRA = Regex(
+        "(?i)(" +
+            "(?<!(package|pkg|class|app|component|action|file|process|iface|interface|station|ps|program|track|song|artist|" +
+            "album|band|preset|channel|codec|model|product|service|profile)[._]?)name\$" +
+            "|(incoming|outgoing|phone|caller|contact|tel|sender|recipient)[._]?number|^number\$" +
+            "|(?<!head)phone|caller(?![._]?(package|pkg|uid))|contact|ssid|extra_?info\$|network_?info\$|wifi_?info\$" +
+            ")",
+    )
+
+    /** A Wi-Fi network's name in the text Android 9 writes for a NetworkInfo or a WifiInfo. */
+    private val NETWORK_NAME = Regex("(?i)(\\b(?:extra|b?ssid): )(\"[^\"]*\"|[^,\\]]*)")
+
+    /**
+     * A phone number written the international way ("+44 7700 900123"). Only with the plus: a run
+     * of digits alone is far more often a build number, a version or a time.
+     */
+    private val PHONE_PLUS = Regex("(?<![0-9A-Za-z+])\\+\\d[\\d -]{6,}\\d(?!\\d)")
+
+    /** A number written after a key that names one ("incoming_number=07700900123", "tel:07700…"). */
+    private val PHONE_KEYED = Regex("(?i)((?:number|phone|caller|contact|tel)[0-9A-Za-z_.]*\\s*[=:]\\s*)\\+?\\d[\\d -]{6,}\\d(?!\\d)")
+
     private val aliases = LinkedHashMap<String, String>()
     private val known = LinkedHashSet<String>()
 
@@ -82,6 +110,17 @@ object Redact {
     /** True for a key the wider net catches; see [RISKY_KEY]. Every secret key is also risky. */
     fun isRiskyKey(key: String) = RISKY_KEY.containsMatchIn(key) || isSecretKey(key)
 
+    /** True for a broadcast extra whose value is a person's: see [PERSON_EXTRA]. */
+    fun isPersonExtra(key: String) = PERSON_EXTRA.containsMatchIn(key)
+
+    /** A broadcast extra's value: hidden outright for identifier keys and a person's details, otherwise cleaned. */
+    @Synchronized fun extra(key: String, v: String?): String? = when {
+        v == null -> null
+        v.isEmpty() -> v
+        isSecretKey(key) || isPersonExtra(key) -> HIDDEN
+        else -> text(v)
+    }
+
     /** A value for a key: hidden outright for identifier keys, otherwise cleaned. */
     @Synchronized fun value(key: String, v: String?): String? = when {
         v == null -> null
@@ -95,6 +134,9 @@ object Redact {
         var r = s
         for (v in known) if (r.contains(v)) r = r.replace(v, HIDDEN)
         for (shape in listOf(MAC, MAC_GLUED, MAC_URL, MAC_DOTTED, MAC_BARE)) r = shape.replace(r) { alias(it.value) }
+        r = NETWORK_NAME.replace(r) { it.groupValues[1] + HIDDEN }
+        r = PHONE_KEYED.replace(r) { it.groupValues[1] + HIDDEN }
+        r = PHONE_PLUS.replace(r, HIDDEN)
         return r
     }
 
@@ -105,7 +147,10 @@ object Redact {
         return aliases.getOrPut(digits) { "[device ${aliases.size + 1}]" }
     }
 
-    /** Forget the aliases (a new recording starts numbering from 1 again). */
+    /**
+     * Forget the aliases. The app itself keeps them for as long as it runs, so a phone keeps its
+     * label across recordings, clears and saved logs; the tests start each case afresh.
+     */
     @Synchronized
     fun reset() = aliases.clear()
 }

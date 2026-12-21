@@ -64,7 +64,7 @@ class Prefs(context: Context) {
     /** "auto" (shown as Sunset: follows sunset and sunrise), "lights" (follows the headlights), "on" or "off". */
     var nightMode by stringPref("night_mode", "auto")
 
-    /** Text size: "small", "medium" (default) or "large". Small also shrinks the title bars. */
+    /** Text size: "small" (every style x0.85), "medium" (default) or "large" (x1.15). */
     var cardTitle by stringPref("card_title", "medium")
 
     /** Turn the Radio tile into Music while music plays. */

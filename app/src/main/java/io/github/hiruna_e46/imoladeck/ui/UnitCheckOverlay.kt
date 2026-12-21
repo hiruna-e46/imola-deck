@@ -38,6 +38,7 @@ import io.github.hiruna_e46.imoladeck.AppEntry
 import io.github.hiruna_e46.imoladeck.bar.BarService
 import io.github.hiruna_e46.imoladeck.diag.Discover
 import io.github.hiruna_e46.imoladeck.diag.UnitCheck
+import io.github.hiruna_e46.imoladeck.diag.unitFolder
 import io.github.hiruna_e46.imoladeck.ui.theme.Dims
 import io.github.hiruna_e46.imoladeck.ui.theme.Palette
 import io.github.hiruna_e46.imoladeck.ui.theme.TypeScale
@@ -47,7 +48,7 @@ import kotlinx.coroutines.delay
  * The Unit check screen (Settings › System › Diagnostics › Unit check). On the left, what Imola Deck
  * read from the unit; on the right, the apps the bar has seen, each with a key to keep the bar
  * away from it. It stays over every screen while open, like Discover, so it is still there after a
- * trip to another app. Its text keeps the 24 floor like every other screen and nothing scrolls
+ * trip to another app. Its text is 24 at Text size › Medium, like every other screen, and nothing scrolls
  * sideways: the keys wrap onto more lines, long names wrap, and both columns scroll down.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -55,8 +56,17 @@ import kotlinx.coroutines.delay
 fun UnitCheckOverlay(apps: List<AppEntry>, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPrefs.current
+    val st = LocalLauncher.current
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        if (uri != null) UnitCheck.saveTo(ctx, uri)
+        if (uri != null) UnitCheck.saveTo(ctx, uri) else UnitCheck.notSaved()
+    }
+    // Each save's outcome also goes to the message band, once.
+    val note = UnitCheck.saveNote
+    LaunchedEffect(note) {
+        if (note != null) {
+            st.say(note.text, if (note.ok) Glyphs.CHECK else Glyphs.INFO)
+            UnitCheck.saveNote = null
+        }
     }
     BackHandler(onBack = onDismiss)
     LaunchedEffect(Unit) { UnitCheck.run(ctx, apps, p) }
@@ -71,7 +81,7 @@ fun UnitCheckOverlay(apps: List<AppEntry>, onDismiss: () -> Unit) {
     val hidden = BarService.hideList(p)
     val small = text(TypeScale.body, Palette.inkMuted)
     val body = text(TypeScale.body, Palette.inkText)
-    val canSave = !UnitCheck.running && UnitCheck.groups.isNotEmpty()
+    val canSave = UnitCheck.canSave
 
     Box(Modifier.fillMaxSize().background(Palette.scrimTools).tapGuard().swallowTaps()) {
         TabbedPanel(
@@ -86,34 +96,39 @@ fun UnitCheckOverlay(apps: List<AppEntry>, onDismiss: () -> Unit) {
                 Modifier.fillMaxSize().padding(horizontal = Dims.space14, vertical = Dims.space8),
                 verticalArrangement = Arrangement.spacedBy(Dims.space6),
             ) {
-                BasicText(
-                    "Reads what the new features depend on. Nothing on the unit is changed and nothing leaves it. Save it and send the file with your report.",
-                    style = small,
-                )
-                BasicText(UnitCheck.status, style = statusStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 // The keys wrap onto another line when they don't fit; Close stays at the end of the first.
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Dims.space10)) {
-                        FlatKey(
-                            if (UnitCheck.running) Glyphs.WAITING else Glyphs.REFRESH,
-                            if (UnitCheck.running) "Reading…" else "Read again",
-                            fit = FlatKeyFit.Diag,
-                            enabled = !UnitCheck.running,
-                        ) {
-                            UnitCheck.run(ctx, apps, p)
-                        }
-                        FlatKey(Glyphs.CHECK, "Save on unit", fit = FlatKeyFit.Diag, enabled = canSave) { UnitCheck.saveOnUnit(ctx) }
-                        FlatKey(Glyphs.FILES, "Save to USB…", fit = FlatKeyFit.Diag, enabled = canSave) {
+                    FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Dims.space24)) {
+                        // The one main action: the report is what this screen is for.
+                        PrimaryButton("Save to USB…", size = ButtonSize.Row, glyph = Glyphs.FILES, enabled = canSave) {
                             try {
                                 save.launch(UnitCheck.fileName())
                             } catch (_: Exception) {
-                                UnitCheck.saveOnUnit(ctx)
+                                UnitCheck.saveOnUnit(ctx, noPicker = true)
                             }
                         }
-                        FlatKey(Glyphs.CHEVRON, "Discover", fit = FlatKeyFit.Diag, trailing = true) { Discover.open = true }
+                        SecondaryButton("Save on unit", size = ButtonSize.Row, glyph = Glyphs.DISPLAY, enabled = canSave) {
+                            UnitCheck.saveOnUnit(ctx)
+                        }
+                        SecondaryButton(
+                            if (UnitCheck.running) "Reading…" else "Read again",
+                            size = ButtonSize.Row,
+                            glyph = if (UnitCheck.running) Glyphs.WAITING else Glyphs.REFRESH,
+                            enabled = !UnitCheck.running && !UnitCheck.saving,
+                        ) {
+                            UnitCheck.run(ctx, apps, p)
+                        }
+                        // Opens another tool in Imola Deck.
+                        SecondaryButton("Discover", size = ButtonSize.Row, glyph = Glyphs.CHEVRON, trailing = true) { Discover.open = true }
                     }
-                    FlatKey(Glyphs.CLOSE, "Close", Modifier.padding(start = Dims.space10), fit = FlatKeyFit.Diag, onClick = onDismiss)
+                    FlatKey(Glyphs.CLOSE, "Close", Modifier.padding(start = Dims.space24), fit = FlatKeyFit.Diag, onClick = onDismiss)
                 }
+                BasicText(UnitCheck.status, style = statusStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                BasicText(
+                    "Reads what the new features depend on. Nothing on the unit is changed and nothing leaves it. " +
+                        "Save it and send the file with your report. Save on unit puts the file in ${unitFolder(ctx)}.",
+                    style = small,
+                )
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dims.space18)) {
                     // A few hundred rows: only the ones on screen are built, so opening it does not stall the unit.
                     LazyColumn(Modifier.weight(1.35f).fillMaxHeight()) {
@@ -160,11 +175,11 @@ fun UnitCheckOverlay(apps: List<AppEntry>, onDismiss: () -> Unit) {
                                 when {
                                     fixed -> BasicText("Always hidden", style = small)
 
-                                    mine -> FlatKey(Glyphs.EYE, "Show bar here", fit = FlatKeyFit.Diag) {
+                                    mine -> SecondaryButton("Show bar here", size = ButtonSize.Row, glyph = Glyphs.EYE) {
                                         BarService.setHidden(p, s.pkg, false)
                                     }
 
-                                    else -> FlatKey(Glyphs.EYE_OFF, "Hide bar here", fit = FlatKeyFit.Diag) {
+                                    else -> SecondaryButton("Hide bar here", size = ButtonSize.Row, glyph = Glyphs.EYE_OFF) {
                                         BarService.setHidden(p, s.pkg, true)
                                     }
                                 }

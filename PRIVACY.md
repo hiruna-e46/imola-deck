@@ -115,7 +115,9 @@ you share it all the same.
 
 Settings › System › Diagnostics › Discover is a tool for adding support for a head unit. It
 records only while you have pressed Start, and a log leaves the unit only if you save it and copy
-it off yourself.
+it off yourself. While it records, the menu bar shows an amber dot, and a copy of the log so far
+is written on the unit every 5 minutes, when the screen goes off and when recording stops, to
+`Android/data/…/files/ImolaDeck/imoladeck-discover-autosave.txt`, each copy over the last.
 
 A log holds a lot: the unit's installed apps and content providers, its system properties and
 settings, the broadcasts it sends, media sessions, key presses, which app posted what kind of
@@ -124,8 +126,10 @@ other apps is on), when one of the unit's cameras was taken into use (no picture
 Unit check read at the moment of the save, and the health log above.
 
 Serial numbers, the Android ID and Bluetooth/Wi-Fi addresses are hidden, and so are the values
-of settings that hold a device name, a network name or a password. A log can still contain
-personal details where the unit announces them some other way: your phone's name, a Wi-Fi
+of settings that hold a device name, a network name or a password. In the broadcasts it records,
+a caller's or contact's number and name, a paired phone's name and a Wi-Fi network's name are
+hidden, and so is any phone number written with a + or after a key that names one. A log can
+still contain personal details where the unit announces them some other way: your phone's name, a Wi-Fi
 network's name, song titles. **Read a log before you share it, and never post one in a public
 issue.**
 

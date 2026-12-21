@@ -3,6 +3,7 @@ package io.github.hiruna_e46.imoladeck.diag
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -21,7 +22,9 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.KeyEvent
 import androidx.compose.runtime.getValue
@@ -76,11 +79,38 @@ object Discover {
     var status by mutableStateOf("Not scanned yet")
         private set
 
+    /** True while [status] holds how a save ended, which the screen then shows on its own. */
+    var statusIsSave by mutableStateOf(false)
+        private set
+
+    /** True once the unit's apps have been scanned. */
+    var scanned by mutableStateOf(false)
+        private set
+
+    /** True while a Start waits for the scan it asked for. */
+    var startPending by mutableStateOf(false)
+        private set
+
+    /** When the recording started (elapsedRealtime), for the time on screen. */
+    var recordingSince = 0L
+        private set
+
+    /** How the last save ended, until the screen has shown it in the message band. */
+    var saveNote by mutableStateOf<SaveNote?>(null)
+
     /** Bumps whenever [log] changes, so the screen can follow along cheaply. */
     var rev by mutableIntStateOf(0)
         private set
 
-    data class Entry(val t: Long, val kind: String, val text: String, var count: Int = 1)
+    /** One log line. [seq] runs up through the whole process and is never reused, so the screen can key rows by it. */
+    class Entry(val seq: Long, val t: Long, val kind: String, val text: String, count: Int = 1) {
+        /** How many times in a row it came. Observable, so only its own row redraws when it counts up. */
+        var count by mutableIntStateOf(count)
+
+        fun copy() = Entry(seq, t, kind, text, count)
+    }
+
+    private var nextSeq = 0L
 
     val log = mutableStateListOf<Entry>()
     private const val MAX_LOG = 4000
@@ -90,10 +120,10 @@ object Discover {
     private val providers = mutableListOf<String>()
     private var actions: List<String> = emptyList()
     private var propKeys: List<String> = emptyList()
-    private var scanned = false
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var pollJob: Job? = null
+    private var autoJob: Job? = null
     private var receivers = mutableListOf<BroadcastReceiver>()
     private var observers = mutableListOf<ContentObserver>()
     private var props: Map<String, String> = emptyMap()
@@ -115,19 +145,32 @@ object Discover {
         if (last != null && last.kind == kind && last.text == text) {
             last.count++
         } else {
-            log.add(Entry(now, kind, text))
+            log.add(Entry(nextSeq++, now, kind, text))
             if (log.size > MAX_LOG) log.subList(0, log.size - MAX_LOG).clear()
         }
+        // While recording, the status line goes back to counting lines after a save's result.
+        if (recording) statusIsSave = false
         rev++
     }
 
     fun mark(label: String) = add("MARK", "—— $label ——")
 
+    /**
+     * Empties the log. Not while recording or saving. The [device N] labels stay as they are, so a
+     * phone keeps its label in the logs saved before and after.
+     */
     fun clear() {
+        if (recording || saving) return
         log.clear()
         lastExtras.clear()
-        Redact.reset()
+        show("Log cleared")
         rev++
+    }
+
+    /** Sets [status]; [save] true for how a save ended. */
+    private fun show(text: String, save: Boolean = false) {
+        status = text
+        statusIsSave = save
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -142,15 +185,20 @@ object Discover {
     fun scan(ctx: Context) {
         if (scanning) return
         scanning = true
-        status = "Scanning the unit's apps…"
+        show("Scanning the unit's apps…")
+        val app = ctx.applicationContext
         scope.launch {
-            val found = withContext(Dispatchers.IO) { doScan(ctx.applicationContext) }
+            val found = withContext(Dispatchers.IO) { doScan(app) }
             actions = found.first
             propKeys = found.second
             scanned = true
             scanning = false
-            status = "Found ${pkgs.size} unit apps, ${actions.size} broadcast names, ${propKeys.size} property names"
+            show("Found ${pkgs.size} unit apps, ${actions.size} broadcast names, ${propKeys.size} property names")
             add("SCAN", status)
+            if (startPending) {
+                startPending = false
+                start(app)
+            }
         }
     }
 
@@ -294,7 +342,7 @@ object Discover {
         "android.media.VOLUME_CHANGED_ACTION", "android.media.STREAM_MUTE_CHANGED_ACTION",
         "android.media.AUDIO_BECOMING_NOISY", Intent.ACTION_HEADSET_PLUG,
         Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED, Intent.ACTION_BATTERY_CHANGED,
-        Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, Intent.ACTION_USER_PRESENT,
+        Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, Intent.ACTION_USER_PRESENT, Intent.ACTION_SHUTDOWN,
         Intent.ACTION_CONFIGURATION_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED,
         Intent.ACTION_MEDIA_BUTTON, "android.intent.action.PHONE_STATE",
         "android.bluetooth.adapter.action.STATE_CHANGED", "android.bluetooth.device.action.ACL_CONNECTED",
@@ -308,11 +356,19 @@ object Discover {
         "com.android.music.metachanged", "com.android.music.playstatechanged",
     )
 
+    /** Starts recording; scans the unit's apps first when that has not been done yet, or waits for the scan running. */
     fun start(ctx: Context) {
-        if (recording) return
+        if (recording || startPending) return
+        if (!scanned || scanning) {
+            startPending = true
+            scan(ctx)
+            return
+        }
         val app = ctx.applicationContext
         appCtx = app
         recording = true
+        recordingSince = SystemClock.elapsedRealtime()
+        show("Recording")
         Redact.learn(readSetting(app, "secure", Settings.Secure.ANDROID_ID))
         add("START", "Recording. Unit apps: ${pkgs.size}, broadcast names: ${actions.size}")
         // Imola Deck's own crashes, freezes and errors are logged here too while recording (see HealthLog),
@@ -394,6 +450,13 @@ object Discover {
         }
         startSessions(app)
         startCameras(app)
+        // A copy on the unit every few minutes, so a drive's log survives the unit switching off.
+        autoJob = scope.launch {
+            while (isActive) {
+                delay(AUTOSAVE_MS)
+                autosave()
+            }
+        }
         add(
             "WINDOW",
             if (BarService.running) {
@@ -447,6 +510,7 @@ object Discover {
     }
 
     fun stop() {
+        if (!recording) return
         val app = appCtx ?: return
         receivers.forEach {
             try {
@@ -457,14 +521,20 @@ object Discover {
         observers.forEach { app.contentResolver.unregisterContentObserver(it) }
         observers.clear()
         pollJob?.cancel()
+        autoJob?.cancel()
         stopSessions(app)
         stopCameras(app)
+        // A copy on the unit too, in case the log is never saved by hand.
+        autosave()
         recording = false
+        show("Stopped. Save the log to keep it")
         add("STOP", "Recording stopped")
     }
 
     private fun onBroadcast(i: Intent) {
         val action = i.action ?: return
+        // The unit may be switching off: keep what has been recorded so far.
+        if (action == Intent.ACTION_SCREEN_OFF || action == Intent.ACTION_SHUTDOWN) autosave()
         val text = describe(i)
         // Repeats with the same extras just count up, so chatty broadcasts don't flood the log.
         if (lastExtras[action] == text) {
@@ -487,9 +557,11 @@ object Discover {
         return Redact.text(sb.toString()).take(600)
     }
 
+    /** A bundle's extras, each hidden or cleaned by its key; a bundle inside one is written the same way. */
     private fun bundle(b: Bundle?): String {
         if (b == null || b.isEmpty) return ""
         return b.keySet().sorted().joinToString(", ", " {", "}") { k ->
+            if (Redact.isSecretKey(k) || Redact.isPersonExtra(k)) return@joinToString "$k=${Redact.HIDDEN}"
             val v = try {
                 @Suppress("DEPRECATION")
                 b.get(k)
@@ -499,8 +571,9 @@ object Discover {
             "$k=" + when (v) {
                 is IntArray -> v.joinToString(",", "[", "]")
                 is ByteArray -> v.take(32).joinToString(",", "[", "]")
-                is Array<*> -> v.joinToString(",", "[", "]")
-                else -> (Redact.value(k, v.toString()) ?: "null").take(120)
+                is Bundle -> bundle(v)
+                is Array<*> -> v.joinToString(",", "[", "]") { (it as? Bundle)?.let(::bundle) ?: it.toString() }
+                else -> (Redact.extra(k, v.toString()) ?: "null").take(120)
             }
         }
     }
@@ -750,13 +823,13 @@ object Discover {
      */
     private fun save(ctx: Context, write: (String) -> String) {
         // Not during a scan: it fills the app and provider lists on another thread.
-        if (saving || scanning) return
+        if (saving || scanning || log.isEmpty()) return
         saving = true
-        status = "Saving…"
+        show("Saving…")
         val snap = snapshot()
         val app = ctx.applicationContext
         scope.launch {
-            try {
+            val note = try {
                 // The Unit check in the file is read now, not the one last looked at: the bar's
                 // window list and the signals are only worth having as they stand at the save.
                 try {
@@ -765,12 +838,14 @@ object Discover {
                 } catch (e: Exception) {
                     HealthLog.error("Discover: unit check for the save", e)
                 }
-                status = withContext(Dispatchers.IO) { write(render(snap)) }
+                SaveNote(true, withContext(Dispatchers.IO) { write(render(snap)) })
             } catch (e: Exception) {
-                status = "Couldn't save: ${e.message}"
+                SaveNote(false, "Couldn't save: ${e.message}")
             } finally {
                 saving = false
             }
+            show(note.text, save = true)
+            saveNote = note
         }
     }
 
@@ -779,30 +854,105 @@ object Discover {
         val resolver = ctx.applicationContext.contentResolver
         save(ctx) { text ->
             (resolver.openOutputStream(uri) ?: error("can't open that file")).use { it.write(text.toByteArray()) }
-            "Saved"
+            "Saved as ${pickedName(resolver, uri)}"
         }
     }
 
-    /** Fallback: Downloads/ImolaDeck on the unit's own storage. */
-    fun saveToDownloads(ctx: Context) {
+    /** The file picker was closed without a file. */
+    fun notSaved() {
+        if (saving) return
+        show("Not saved", save = true)
+        saveNote = SaveNote(false, "Not saved")
+    }
+
+    /**
+     * Saves on the unit's own storage (see [unitFolder]). [noPicker] is true when this stands in for
+     * Save to USB on a unit that has no file picker, and the result says so.
+     */
+    fun saveToDownloads(ctx: Context, noPicker: Boolean = false) {
         val app = ctx.applicationContext
         val name = fileName()
         save(app) { text ->
-            if (Build.VERSION.SDK_INT >= 29) {
-                val v = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, name)
-                    put(MediaStore.Downloads.MIME_TYPE, "text/plain")
-                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/ImolaDeck")
+            writeOnUnit(app, name, text)
+            onUnitResult(app, name, noPicker)
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Autosave
+
+    /** How often a recording is copied to the unit. */
+    private const val AUTOSAVE_MS = 5 * 60_000L
+
+    /** The one autosave file, written over each time. */
+    private const val AUTOSAVE_NAME = "imoladeck-discover-autosave.txt"
+
+    private var autosaving = false
+
+    /**
+     * Copies the recording so far to [AUTOSAVE_NAME] in Imola Deck's own folder on the unit, built
+     * and redacted the same way as Save on unit, but without reading the Unit check again. Skipped
+     * while a copy or a save is already being written.
+     */
+    private fun autosave() {
+        val app = appCtx ?: return
+        if (!recording || autosaving || saving || log.isEmpty()) return
+        autosaving = true
+        val snap = snapshot()
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val dir = java.io.File(app.getExternalFilesDir(null) ?: error("no storage"), "ImolaDeck").apply { mkdirs() }
+                    // Written beside it first, so a power cut in the middle leaves the last whole copy.
+                    val part = java.io.File(dir, "$AUTOSAVE_NAME.part")
+                    part.writeText(render(snap))
+                    if (!part.renameTo(java.io.File(dir, AUTOSAVE_NAME))) error("can't replace $AUTOSAVE_NAME")
                 }
-                val uri = app.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: error("no uri")
-                (app.contentResolver.openOutputStream(uri) ?: error("can't open the file")).use { it.write(text.toByteArray()) }
-                "Saved to Download/ImolaDeck/$name"
-            } else {
-                // Android 9 (this unit): no MediaStore Downloads. Imola Deck's own folder needs no permission.
-                val dir = java.io.File(app.getExternalFilesDir(null) ?: error("no storage"), "ImolaDeck").apply { mkdirs() }
-                java.io.File(dir, name).writeText(text)
-                "Saved to Android/data/${app.packageName}/files/ImolaDeck/$name"
+            } catch (e: Exception) {
+                HealthLog.error("Discover: autosave", e)
+            } finally {
+                autosaving = false
             }
         }
     }
+}
+
+/** How a save ended, for the message band: [ok] false when it failed or did not happen. */
+class SaveNote(val ok: Boolean, val text: String)
+
+/** Where Save on unit puts its files, as a person finds them on the unit. */
+fun unitFolder(ctx: Context): String =
+    if (Build.VERSION.SDK_INT >= 29) "Download/ImolaDeck" else "Android/data/${ctx.packageName}/files/ImolaDeck"
+
+/** Writes [text] as [name] in [unitFolder]. Blocking: call it off the main thread. */
+internal fun writeOnUnit(app: Context, name: String, text: String) {
+    if (Build.VERSION.SDK_INT >= 29) {
+        val v = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/ImolaDeck")
+        }
+        val uri = app.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: error("no uri")
+        (app.contentResolver.openOutputStream(uri) ?: error("can't open the file")).use { it.write(text.toByteArray()) }
+    } else {
+        // Android 9 (this unit): no MediaStore Downloads. Imola Deck's own folder needs no permission.
+        val dir = java.io.File(app.getExternalFilesDir(null) ?: error("no storage"), "ImolaDeck").apply { mkdirs() }
+        java.io.File(dir, name).writeText(text)
+    }
+}
+
+/** The line for a save on the unit: the file name first, so a narrow line cuts the folder, not the name. */
+internal fun onUnitResult(ctx: Context, name: String, noPicker: Boolean): String =
+    if (noPicker) "No file picker on this unit: saved on the unit as $name" else "Saved on the unit as $name, in ${unitFolder(ctx)}"
+
+/** The name of the file the picker made, or the last part of its address when the picker gives none. */
+internal fun pickedName(resolver: ContentResolver, uri: Uri): String {
+    val shown = try {
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    } catch (_: Exception) {
+        null
+    }
+    return shown?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment ?: "the file"
 }

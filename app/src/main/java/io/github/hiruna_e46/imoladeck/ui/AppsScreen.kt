@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -67,8 +68,8 @@ fun ColumnScope.AppsScreen() {
     val p = LocalPrefs.current
     val ctx = LocalContext.current
     val layout = AppsLayout.of(p.appsLayout)
-    // The List has its own header: the dial is the Home button. Cards and Grid keep the usual strip.
-    if (layout == AppsLayout.LIST) ListHeader() else TopStrip("All apps")
+    // The page's name is in the menu bar; the page starts a margin under it, as Home does.
+    Spacer(Modifier.height(Dims.sizeMargin))
 
     // A visit starts each time All apps comes on screen (appsVisit, bumped with the screen change)
     // and each time Imola Deck comes back to the front (resumes), say with Back from the app just

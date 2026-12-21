@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,20 +57,22 @@ private val BAR_HAIRLINE = 1.dp
 /**
  * The menu bar at the top of every launcher screen, Home included: the same bar that BarView draws
  * over other apps, so it looks and works the same in and out of Imola Deck.
- * The clock, the date and the Wi-Fi and
- * Bluetooth marks sit on the far side; Quick controls, Back and Home on the driver's side, Home
- * outermost (mirrored for left-hand drive).
+ * The clock, the date and the Wi-Fi and Bluetooth marks sit on the far side; Quick controls, Back
+ * and Home on the driver's side, Home outermost (mirrored for left-hand drive). On Imola Deck's
+ * own pages the page's name ([title]) takes the date's place, so no page needs a title strip of
+ * its own; Home (title null) shows the date. While Discover records, a small amber dot follows.
  *
  * It is as tall as the overlay bar ([BarService.barHeightPx]: the unit's own status bar, or 48 at
- * 1024 x 600), so nothing moves when an app opens, and like that bar its sizes scale with its
- * height (s = height / 48) and ignore Settings › Text size. Its inks follow night. A key fills with
- * bar-pressed at once on touch-down, sliding off lets go, and the key acts on release, as in BarView.
- * Quick controls is underlined in the accent while its sheet is open ([quickOpen]). Home is never
- * underlined, also on Home. The keys are 112 x 48: under the 76 dp touch size, a recorded exception
- * for the bar (design system, OverlayBar).
+ * 1024 x 600), so nothing moves when an app opens. Only the keys grow with that height
+ * (s = height / 48); the clock, the date or name and the marks keep their design sizes, and none
+ * of it follows Settings › Text size. Its inks follow night. A key fills with bar-pressed at once
+ * on touch-down, sliding off lets go, and the key acts on release, as in BarView. Quick controls
+ * is underlined in the accent while its sheet is open ([quickOpen]). Home is never underlined, also
+ * on Home. The keys are 112 x 48: under the 76 dp touch size, a recorded exception for the bar
+ * (design system, OverlayBar).
  */
 @Composable
-fun MenuBar(quickOpen: Boolean, onKey: (BarKey) -> Unit) {
+fun MenuBar(quickOpen: Boolean, title: String?, recording: Boolean, onKey: (BarKey) -> Unit) {
     val p = LocalPrefs.current
     val ctx = LocalContext.current
     val density = LocalDensity.current
@@ -86,52 +90,72 @@ fun MenuBar(quickOpen: Boolean, onKey: (BarKey) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (p.driverRight) {
-            BarInfo(s, right = true)
+            BarInfo(right = true, title, recording)
             Spacer(Modifier.weight(1f))
             BarKeys(s, quickOpen, onKey)
         } else {
             BarKeys(s, quickOpen, onKey)
             Spacer(Modifier.weight(1f))
-            BarInfo(s, right = false)
+            BarInfo(right = false, title, recording)
         }
     }
 }
 
 /**
- * The clock (title, Medium, tabular), the date (body), and, when Wi-Fi or Bluetooth is on, a faint
- * divider and their marks: out from the far edge, 24 from it and 16 apart, the clock nearest the
- * edge on either side. Wi-Fi comes before Bluetooth reading from the left, as in BarView.
+ * The clock and the date, or the page's name in the date's place (all body, 24: the clock Medium
+ * and tabular, the date Regular and grey, a name in the clock's ink at Settings › Title weight),
+ * then the recording dot, and, when Wi-Fi or Bluetooth is on, a faint divider and their marks: out
+ * from the far edge, 24 from it and 16 apart, the clock nearest the edge on either side. Wi-Fi
+ * comes before Bluetooth reading from the left, as in BarView.
  */
 @Composable
-private fun BarInfo(s: Float, right: Boolean) {
+private fun BarInfo(right: Boolean, title: String?, recording: Boolean) {
     val p = LocalPrefs.current
     val now by rememberNow()
     val divider = Palette.barDivider
     val fade = remember(divider) { Brush.verticalGradient(listOf(Color.Transparent, divider, Color.Transparent)) }
     val wifi = Radios.wifiOn == true
     val bluetooth = Radios.bluetoothOn == true
-    val clockStyle = barText(TypeScale.title, s, Palette.barClock, FontWeight.Medium, tabular = true)
-    val dateStyle = barText(TypeScale.body, s, Palette.barDate, FontWeight.Normal, tabular = false)
+    val clockStyle = barText(TypeScale.body, Palette.barClock, FontWeight.Medium, tabular = true)
+    val dateStyle = barText(TypeScale.body, Palette.barDate, FontWeight.Normal, tabular = false)
+    val titleStyle = barText(TypeScale.body, Palette.barClock, FontWeight(p.titleWeight), tabular = false)
     val clock: @Composable () -> Unit = { BasicText(clockText(now, p.clock24), style = clockStyle, maxLines = 1) }
-    val date: @Composable () -> Unit = { BasicText(dateText(now), style = dateStyle, maxLines = 1) }
+    val second: @Composable () -> Unit = {
+        if (title != null) {
+            BasicText(title, style = titleStyle, maxLines = 1)
+        } else {
+            BasicText(dateText(now), style = dateStyle, maxLines = 1)
+        }
+    }
+    val dot: @Composable () -> Unit = {
+        if (recording) {
+            Box(
+                Modifier
+                    .size(Dims.space12)
+                    .background(Palette.statusWait, CircleShape)
+                    .semantics { contentDescription = "Discover is recording" },
+            )
+        }
+    }
     val line: @Composable () -> Unit = {
-        Box(Modifier.width(BAR_HAIRLINE).height(Dims.overlayBarDividerH * s).background(fade))
+        Box(Modifier.width(BAR_HAIRLINE).height(Dims.overlayBarDividerH).background(fade))
     }
     val marks: @Composable () -> Unit = {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dims.space14 * s)) {
-            if (wifi) Glyph(Glyphs.WIFI, Dims.space22 * s, Palette.barMark, stroke = 1.8f)
-            if (bluetooth) Glyph(Glyphs.BLUETOOTH, Dims.space22 * s, Palette.barMark, stroke = 1.8f)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dims.space14)) {
+            if (wifi) Glyph(Glyphs.WIFI, Dims.space22, Palette.barMark, stroke = 1.8f)
+            if (bluetooth) Glyph(Glyphs.BLUETOOTH, Dims.space22, Palette.barMark, stroke = 1.8f)
         }
     }
     val any = wifi || bluetooth
     Row(
-        Modifier.padding(horizontal = Dims.space24 * s),
+        Modifier.padding(horizontal = Dims.space24),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Dims.space16 * s),
+        horizontalArrangement = Arrangement.spacedBy(Dims.space16),
     ) {
         if (right) {
             clock()
-            date()
+            second()
+            dot()
             if (any) {
                 line()
                 marks()
@@ -141,17 +165,18 @@ private fun BarInfo(s: Float, right: Boolean) {
                 marks()
                 line()
             }
-            date()
+            dot()
+            second()
             clock()
         }
     }
 }
 
-/** A bar text style: the token's size times [s], not the Text size setting (the bar scales with its height only). */
-private fun barText(t: TypeToken, s: Float, color: Color, weight: FontWeight, tabular: Boolean) = TextStyle(
+/** A bar text style: the token's size, not the Text size setting (the bar keeps its own sizes). */
+private fun barText(t: TypeToken, color: Color, weight: FontWeight, tabular: Boolean) = TextStyle(
     fontFamily = Barlow,
-    fontSize = (t.size * s).sp,
-    lineHeight = (t.lineHeight * s).sp,
+    fontSize = t.size.sp,
+    lineHeight = t.lineHeight.sp,
     fontWeight = weight,
     color = color,
     fontFeatureSettings = if (tabular) "tnum" else null,

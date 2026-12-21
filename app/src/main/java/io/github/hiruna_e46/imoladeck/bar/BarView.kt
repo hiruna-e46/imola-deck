@@ -20,6 +20,7 @@ import io.github.hiruna_e46.imoladeck.Night
 import io.github.hiruna_e46.imoladeck.Prefs
 import io.github.hiruna_e46.imoladeck.R
 import io.github.hiruna_e46.imoladeck.Radios
+import io.github.hiruna_e46.imoladeck.diag.Discover
 import io.github.hiruna_e46.imoladeck.ui.DATE_PATTERN
 import io.github.hiruna_e46.imoladeck.ui.Glyphs
 import io.github.hiruna_e46.imoladeck.ui.PathCache
@@ -94,6 +95,7 @@ internal class BarView(context: Context, private val prefs: Prefs, private val o
         prefs.clock24,
         prefs.driverRight,
         Night.on,
+        Discover.recording,
         // The minute on the clock, so a wake or a corrected clock shows within two seconds.
         System.currentTimeMillis() / 60_000L,
     )
@@ -162,29 +164,42 @@ internal class BarView(context: Context, private val prefs: Prefs, private val o
             text24 = prefs.clock24
         }
         val dir = if (right) 1f else -1f
-        val gap = Dims.space16.value * s
+        // The clock, the date and the marks keep their design sizes on a taller bar (the unit's own
+        // status bar can be 66 px): only the keys grow with it. Clock and date are both body (24).
+        // The launcher's own scale (DesignScale): the smaller of width / 1024 and height / 600.
+        val z = minOf(w / 1024f, resources.displayMetrics.heightPixels / 600f)
+        val gap = Dims.space16.value * z
         // Starts at the outer edge of the first item; each item is drawn from its own near edge.
-        var x = if (right) Dims.space24.value * s else w - Dims.space24.value * s
-        x = drawText(c, timeText, x, dir, h, TypeScale.title.size * s, medium, Palette.barClock.toArgb(), tabular = true)
+        var x = if (right) Dims.space24.value * z else w - Dims.space24.value * z
+        x = drawText(c, timeText, x, dir, h, TypeScale.body.size * z, medium, Palette.barClock.toArgb(), tabular = true)
         x += dir * gap
-        x = drawText(c, dateLine, x, dir, h, TypeScale.body.size * s, regular, Palette.barDate.toArgb(), tabular = false)
+        x = drawText(c, dateLine, x, dir, h, TypeScale.body.size * z, regular, Palette.barDate.toArgb(), tabular = false)
+        if (Discover.recording) {
+            // The same amber dot as in the launcher's bar while Discover records.
+            x += dir * gap
+            val r = Dims.space12.value / 2f * z
+            paint.style = Paint.Style.FILL
+            paint.color = Palette.statusWait.toArgb()
+            c.drawCircle(x + dir * r, h / 2f, r, paint)
+            x += dir * r * 2f
+        }
         val marks = buildList {
             if (Radios.wifiOn == true) add(Glyphs.WIFI)
             if (Radios.bluetoothOn == true) add(Glyphs.BLUETOOTH)
         }
         if (marks.isNotEmpty()) {
             x += dir * gap
-            val half = Dims.overlayBarDividerH.value / 2f * s
+            val half = Dims.overlayBarDividerH.value / 2f * z
             paint.shader = divider(h, half)
             c.drawRect(x - 0.5f, h / 2f - half, x + 0.5f, h / 2f + half, paint)
             paint.shader = null
             x += dir * gap
-            val size = Dims.space22.value * s
+            val size = Dims.space22.value * z
             val ink = Palette.barMark.toArgb()
             // Wi-Fi before Bluetooth, reading from the left, on either side.
             for (m in if (right) marks else marks.reversed()) {
                 glyph(c, m, x + dir * size / 2f, h / 2f, size, ink, 1.8f, fill = false)
-                x += dir * (size + Dims.space14.value * s)
+                x += dir * (size + Dims.space14.value * z)
             }
         }
     }

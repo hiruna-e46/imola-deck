@@ -630,8 +630,8 @@ fun FramedPanel(
 }
 
 /**
- * Where a title tab sits: its bar [height] and its [glyph]. The title is 32/38 in every kind, and
- * neither the bar nor the title shrinks at Text size › Small (Large grows the title inside the bar).
+ * Where a title tab sits: its bar [height] and its [glyph]. The title is 32/38 in every kind at Text
+ * size › Medium and follows Text size like all text; the bar keeps its height.
  * The glyphs keep the sizes the tabs have always drawn; the system has no token for them.
  */
 enum class TitleKind(val height: Dp, val glyph: Dp) {
@@ -845,34 +845,23 @@ fun clockText(now: Long, h24: Boolean): String = SimpleDateFormat(if (h24) "HH:m
 fun dateText(now: Long): String = SimpleDateFormat(DATE_PATTERN, Locale.ENGLISH).format(Date(now))
 
 /**
- * The 84 dp top strip under the menu bar, on every screen but Home and the first run: the screen's
- * title (title-l) on the far side, with [afterTitle] beside it, and the screen's own keys ([end],
- * Now playing's Open app, say) on the driver's side (right by default, for right-hand drive). The
- * clock, Quick controls, Back and Home are in the menu bar above it (see MenuBar).
+ * A page's own keys, in a row under the menu bar, which has the page's name: [start] on the far
+ * side (Settings' tabs), [end] on the driver's side; right-hand drive puts
+ * the driver's side on the right. As tall as a touch area, so each key keeps its 76 dp. Pages with
+ * no keys of their own have no row, and start a margin under the bar, as Home does.
  */
 @Composable
-fun TopStrip(title: String, afterTitle: (@Composable () -> Unit)? = null, end: (@Composable () -> Unit)? = null) {
+fun PageKeys(start: (@Composable () -> Unit)? = null, end: (@Composable () -> Unit)? = null) {
     val p = LocalPrefs.current
-    val info: @Composable () -> Unit = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BasicText(
-                title,
-                style = text(TypeScale.titleL, Palette.inkText, FontWeight.Medium),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            afterTitle?.invoke()
-        }
-    }
-    Row(Modifier.fillMaxWidth().height(Dims.sizeStrip), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(Dims.sizeTouch), verticalAlignment = Alignment.CenterVertically) {
         if (p.driverRight) {
-            info()
+            start?.invoke()
             Spacer(Modifier.weight(1f))
             end?.invoke()
         } else {
             end?.invoke()
             Spacer(Modifier.weight(1f))
-            info()
+            start?.invoke()
         }
     }
 }

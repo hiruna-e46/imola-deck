@@ -4,21 +4,21 @@ package io.github.hiruna_e46.imoladeck.ui.theme
 import androidx.compose.ui.text.font.FontWeight
 
 /** One text style. Theme.kt's text() applies the Text size setting and the font. */
-data class TypeToken(val size: Int, val lineHeight: Int, val weight: FontWeight, val shrinksAtSmall: Boolean)
+data class TypeToken(val size: Int, val lineHeight: Int, val weight: FontWeight)
 
 object TypeScale {
-    /** First-run question 40/500 (FirstRun.kt:132); Now playing title at 600 (NowPlaying.kt:110). Text size: Small x0.88 = 35/41, Large x1.15 = 46/52. */
-    val display = TypeToken(40, 46, FontWeight.Medium, shrinksAtSmall = true)
+    /** First-run question 40/500 (FirstRun.kt:132); Now playing title at 600 (NowPlaying.kt:110). Text size: Small x0.85 = 34/40, Large x1.15 = 46/52. */
+    val display = TypeToken(40, 46, FontWeight.Medium)
 
-    /** Screen titles in the top strip (All apps, Settings, My car, the Now playing strip title), the All apps List header, first-run answer words. Small x0.88 = 32/38, Large x1.15 = 41/47. */
-    val titleL = TypeToken(36, 42, FontWeight.Medium, shrinksAtSmall = true)
+    /** First-run answer words. Small x0.85 = 31/37, Large x1.15 = 41/47. (Page titles moved into the menu bar at body 24, 21 Dec.) */
+    val titleL = TypeToken(36, 42, FontWeight.Medium)
 
-    /** PRIMARY text, Google's 32 dp (developers.google.com/cars/design/design-foundations/visual-principles: "Primary text should be 32dp"): Home tile titles and every tile tab (TILE, SMALL_TILE, CARD, MINI), sheet titles, the clock (tabular), setting names, List row / grid cell / chooser row app names, Settings section rows (NavRow), Quick tile titles, This unit signal titles, Unit tile titles, finish card titles, the Music card song title (600). Small = Medium (never under the floor), Large x1.15 = 37/43. */
-    val title = TypeToken(32, 38, FontWeight.Medium, shrinksAtSmall = false)
+    /** PRIMARY text, Google's 32 dp (developers.google.com/cars/design/design-foundations/visual-principles: "Primary text should be 32dp"): Home tile titles and every tile tab (TILE, SMALL_TILE, CARD, MINI), sheet titles, setting names, List row / grid cell / chooser row app names, Settings section rows (NavRow), Quick tile titles, This unit signal titles, Unit tile titles, finish card titles, the Music card song title (600). Small x0.85 = 27/33 (Small may go under the floor, 21 Dec), Large x1.15 = 37/43. */
+    val title = TypeToken(32, 38, FontWeight.Medium)
 
-    /** The page-size PrimaryButton label at 600 (first run), the Now playing artist at 400. Small = Medium, Large x1.15 = 32/38. */
-    val bodyL = TypeToken(28, 34, FontWeight.Medium, shrinksAtSmall = false)
+    /** The page-size PrimaryButton label at 600 (first run), the Now playing artist at 400. Small x0.85 = 24/30, Large x1.15 = 32/38. */
+    val bodyL = TypeToken(28, 34, FontWeight.Medium)
 
-    /** SECONDARY text, Google's 24 dp ("Secondary text should be 24dp"), the floor: hints, On/Off words, segmented options, button labels (row and sheet PrimaryButton 600, FlatKey 500), the message band (500), status tags (500), labels, sub-lines, progress times (tabular), the date in the strip and the bar, field text, InfoRows labels and values, section headings (600), Unit report text, tips, swatch and layout names, step text, Opening… (500). Nothing in the launcher is drawn under 24. Small = Medium, Large x1.15 = 28/34. */
-    val body = TypeToken(24, 30, FontWeight.Normal, shrinksAtSmall = false)
+    /** SECONDARY text, Google's 24 dp ("Secondary text should be 24dp"), the floor: hints, On/Off words, segmented options, button labels (row and sheet PrimaryButton 600, FlatKey 500), the message band (500), status tags (500), labels, sub-lines, progress times (tabular), the clock, the date and the page name in the menu bar (fixed at 24, the bar ignores Text size), field text, InfoRows labels and values, section headings (600), Unit report text, tips, swatch and layout names, step text, Opening… (500). Nothing in the launcher is drawn under 24 at Medium and Large. Small x0.85 = 20/26 (the driver's own choice, 21 Dec), Large x1.15 = 28/34. */
+    val body = TypeToken(24, 30, FontWeight.Normal)
 }
