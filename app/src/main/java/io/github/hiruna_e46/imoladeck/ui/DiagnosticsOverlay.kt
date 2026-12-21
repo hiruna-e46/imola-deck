@@ -2,10 +2,11 @@ package io.github.hiruna_e46.imoladeck.ui
 
 import android.app.Activity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -28,8 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hiruna_e46.imoladeck.CrashLog
@@ -49,18 +49,23 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** The names of a screen's frame figures, in the order [StatsBlock] draws them. */
+private val FIGURES = listOf("frames", "fps", "p50", "p90", "p99", "max", "jank")
+
 /**
- * Width of each column of the frame tables: screen, frames, fps, p50, p90, p99, max, jank. Wide
- * enough for "100.0%" and five-digit frame counts at 24 (text floor 20 Dec); the table scrolls
- * sideways when the column it sits in is narrower. Drawing geometry of this one table, no token.
+ * The least width of each frame figure, name above value: wide enough for "100.0%" and five-digit
+ * frame counts at 24, so the figures of one screen line up under those of the next. A figure grows
+ * past it at Large text rather than cut its number. Drawing geometry of this one table, no token.
  */
-private val COLS: List<Dp> = listOf(160.dp, 104.dp, 72.dp, 88.dp, 88.dp, 88.dp, 88.dp, 112.dp)
+private val FIGURE_W: List<Dp> = listOf(104.dp, 72.dp, 88.dp, 88.dp, 88.dp, 88.dp, 112.dp)
 
 /**
  * Developer tools (Settings › System › Diagnostics): frame timing, the last crash and device facts,
- * sized to be read from a screenshot. The text keeps the 24 floor like every other screen: the
- * tables scroll sideways and the columns scroll down rather than cut a number.
+ * sized to be read from a screenshot. The text keeps the 24 floor like every other screen and nothing
+ * scrolls sideways: each screen's figures wrap onto more lines when the column is narrow, the keys
+ * wrap onto a second line, and the columns scroll down.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiagnosticsOverlay(onDismiss: () -> Unit) {
     val activity = LocalContext.current as? Activity
@@ -106,23 +111,15 @@ fun DiagnosticsOverlay(onDismiss: () -> Unit) {
                 BasicText("Imola Deck $version · $stamp · $header", style = small)
                 Spacer(Modifier.height(Dims.space6))
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dims.space18)) {
-                    // Left: frame timing. The table is wider than the column: it scrolls sideways.
+                    // Left: frame timing, a block for each screen whose figures wrap to the column.
                     Column(Modifier.weight(1.3f).fillMaxHeight().verticalScroll(rememberScrollState())) {
                         SectionHeading("Real use (since launch, by screen)")
-                        Column(Modifier.horizontalScroll(rememberScrollState())) {
-                            StatsHeader(small)
-                            if (live.isEmpty()) BasicText("No frames yet", style = small)
-                            live.forEach { StatsRow(it, body, small) }
-                        }
+                        if (live.isEmpty()) BasicText("No frames yet", style = small)
+                        live.forEach { StatsBlock(it, body, small) }
                         Spacer(Modifier.height(Dims.space8))
                         val last = Bench.last
                         SectionHeading(if (last != null) "Test (${last.rounds} rounds, ${last.wallMs / 1000} s)" else "Test: not run yet")
-                        if (bench.isNotEmpty()) {
-                            Column(Modifier.horizontalScroll(rememberScrollState())) {
-                                StatsHeader(small)
-                                bench.forEach { StatsRow(it, body, small) }
-                            }
-                        }
+                        bench.forEach { StatsBlock(it, body, small) }
                         last?.notes?.forEach { BasicText("! $it", style = small) }
                         BasicText("ms · p90 split: UI thread / RenderThread (swap) / GPU / late start · jank by U R G", style = small)
                     }
@@ -151,13 +148,9 @@ fun DiagnosticsOverlay(onDismiss: () -> Unit) {
                     }
                 }
                 BasicText("Test takes ~30 s. Don't touch the screen.", style = small, modifier = Modifier.padding(top = Dims.space6))
-                // The keys scroll sideways when they don't fit (Text size › Large); Close stays in reach.
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(Dims.space12),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                // The keys wrap onto another line when they don't fit; Close stays at the end of the first.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Dims.space12)) {
                         FlatKey(
                             if (Bench.running) Glyphs.WAITING else Glyphs.NEXT,
                             if (Bench.running) "Running…" else "Run test",
@@ -185,34 +178,29 @@ private fun diagSmallStyle() = text(TypeScale.body, Palette.inkMuted, tabular = 
 /** The tables' figures and values: body 24 in ink-text, figures of one width. */
 private fun diagBodyStyle() = text(TypeScale.body, Palette.inkText, tabular = true)
 
+/**
+ * One screen's frame timing: its name, then its figures (name above value, lined up at the end)
+ * wrapping onto as many lines as the column needs, then the p90 split, which wraps too.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StatsHeader(style: TextStyle) = Cells(listOf("", "frames", "fps", "p50", "p90", "p99", "max", "jank"), style)
-
-@Composable
-private fun StatsRow(s: FrameStats, body: TextStyle, small: TextStyle) {
-    Cells(listOf(s.label, s.frames.toString(), n0(s.fpsInMotion), n1(s.p50), n1(s.p90), n1(s.p99), n0(s.max), "${n1(s.jankPct)}%"), body)
-    // Inside the sideways scroll, so the whole line shows: no "…".
-    BasicText(
-        "   ${n1(s.uiP90)} / ${n1(s.rtP90)} (${n1(s.swapP90)}) / ${n1(s.gpuP90)} / ${n1(s.lateP90)}" +
-            " · U${s.jankByUi} R${s.jankByRt} G${s.jankByGpu} · GPU>frame ${n0(s.gpuOverFramePct)}% · skipped ${s.skippedVsyncs}",
-        style = small,
-        maxLines = 1,
-    )
-}
-
-/** One table row: the first cell (the screen) reads from the start, the figures line up at the end. */
-@Composable
-private fun Cells(texts: List<String>, style: TextStyle) {
-    Row {
-        texts.forEachIndexed { i, t ->
-            BasicText(
-                t,
-                style = if (i == 0) style else style.copy(textAlign = TextAlign.End),
-                modifier = Modifier.width(COLS[i]),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+private fun StatsBlock(s: FrameStats, body: TextStyle, small: TextStyle) {
+    val values = listOf(s.frames.toString(), n0(s.fpsInMotion), n1(s.p50), n1(s.p90), n1(s.p99), n0(s.max), "${n1(s.jankPct)}%")
+    Column(Modifier.fillMaxWidth().padding(top = Dims.space6)) {
+        BasicText(s.label, style = body)
+        FlowRow(Modifier.fillMaxWidth()) {
+            values.forEachIndexed { i, v ->
+                Column(Modifier.widthIn(min = FIGURE_W[i]), horizontalAlignment = Alignment.End) {
+                    BasicText(FIGURES[i], style = small)
+                    BasicText(v, style = body)
+                }
+            }
         }
+        BasicText(
+            "${n1(s.uiP90)} / ${n1(s.rtP90)} (${n1(s.swapP90)}) / ${n1(s.gpuP90)} / ${n1(s.lateP90)}" +
+                " · U${s.jankByUi} R${s.jankByRt} G${s.jankByGpu} · GPU>frame ${n0(s.gpuOverFramePct)}% · skipped ${s.skippedVsyncs}",
+            style = small,
+        )
     }
 }
 

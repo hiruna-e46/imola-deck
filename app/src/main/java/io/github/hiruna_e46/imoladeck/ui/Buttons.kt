@@ -252,8 +252,8 @@ fun FlatKey(
         ) {
             if (!trailing) lead()
             // Only a Value key has a width cap, so only its label gives way to the glyphs and ends in
-            // "…". The others take their full width: a weighted label in a row that scrolls sideways
-            // would be measured at its smallest and squashed to a letter or two.
+            // "…". The others always take their full width: in a row of keys that wraps (the
+            // developer tools), a key that doesn't fit moves to the next line whole.
             val value = fit == FlatKeyFit.Value
             BasicText(
                 label,

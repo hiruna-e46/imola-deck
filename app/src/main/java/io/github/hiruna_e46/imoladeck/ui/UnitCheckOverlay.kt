@@ -4,10 +4,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -46,9 +47,10 @@ import kotlinx.coroutines.delay
  * The Unit check screen (Settings › System › Diagnostics › Unit check). On the left, what Imola Deck
  * read from the unit; on the right, the apps the bar has seen, each with a key to keep the bar
  * away from it. It stays over every screen while open, like Discover, so it is still there after a
- * trip to another app. Its text keeps the 24 floor like every other screen: the keys scroll
- * sideways and both columns scroll down.
+ * trip to another app. Its text keeps the 24 floor like every other screen and nothing scrolls
+ * sideways: the keys wrap onto more lines, long names wrap, and both columns scroll down.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun UnitCheckOverlay(apps: List<AppEntry>, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
@@ -89,13 +91,9 @@ fun UnitCheckOverlay(apps: List<AppEntry>, onDismiss: () -> Unit) {
                     style = small,
                 )
                 BasicText(UnitCheck.status, style = statusStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                // The keys scroll sideways when they don't fit (Text size › Large); Close stays in reach.
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(Dims.space10),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                // The keys wrap onto another line when they don't fit; Close stays at the end of the first.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Dims.space10)) {
                         FlatKey(
                             if (UnitCheck.running) Glyphs.WAITING else Glyphs.REFRESH,
                             if (UnitCheck.running) "Reading…" else "Read again",
@@ -151,21 +149,14 @@ fun UnitCheckOverlay(apps: List<AppEntry>, onDismiss: () -> Unit) {
                             // Fixed by Imola Deck: its own screens, the cameras and the phone app.
                             val fixed = !mine && (s.pkg == ctx.packageName || BarService.alwaysHides(p, s.pkg))
                             val name = apps.firstOrNull { it.pkg == s.pkg }?.label ?: s.pkg.substringAfterLast('.')
-                            Row(
-                                Modifier.fillMaxWidth().padding(top = Dims.space6),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(Dims.space10),
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    BasicText(name, style = body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    BasicText(s.pkg, style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    BasicText(
-                                        if (s.screen) "A screen" else "Another window (a pop-up, a panel, or a picture over other apps)",
-                                        style = small,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                            // The names wrap in the column and the key sits under them, so nothing is cut.
+                            Column(Modifier.fillMaxWidth().padding(top = Dims.space6)) {
+                                BasicText(name, style = body)
+                                BasicText(s.pkg, style = small)
+                                BasicText(
+                                    if (s.screen) "A screen" else "Another window (a pop-up, a panel, or a picture over other apps)",
+                                    style = small,
+                                )
                                 when {
                                     fixed -> BasicText("Always hidden", style = small)
 
