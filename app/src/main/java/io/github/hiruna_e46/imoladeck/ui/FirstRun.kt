@@ -105,7 +105,7 @@ fun ColumnScope.FirstRunScreen(openPages: (List<String>) -> Unit) {
         st.screen = Screen.HOME
     }
     // Back steps back; on the first question it does nothing (Skip set-up is the way out).
-    BackHandler(enabled = st.screen == Screen.SETUP && st.choosingRole == null) { if (step > 0) step-- }
+    BackHandler(enabled = st.screen == Screen.SETUP && st.choosingRole == null && !st.quick) { if (step > 0) step-- }
 
     // No top strip here, only the menu bar above: the questions are centred under it.
     // Centred in the room above the footer; at Large text it scrolls instead of cutting anything

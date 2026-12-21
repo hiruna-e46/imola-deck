@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -232,7 +233,17 @@ class MainActivity : ComponentActivity() {
                                         })
                                     }
                                     ScreenLayer(Screen.NOW, keep = false) { NowPlayingScreen() }
+                                    // Settings › Unit › This unit, over the whole screen under the menu bar (Settings closes it when it is left).
+                                    if (state.sheet == Sheet.THIS_UNIT && state.screen == Screen.SETTINGS) ThisUnitSheet()
+                                    // Settings › System › Unit report, the same way and for the same reason.
+                                    if (state.sheet == Sheet.UNIT_REPORT && state.screen == Screen.SETTINGS) UnitReportSheet()
+                                    if (UnitCheck.open) UnitCheckOverlay(apps = state.apps, onDismiss = { UnitCheck.open = false })
+                                    if (Discover.open) DiscoverOverlay(onDismiss = { Discover.open = false })
+                                    state.choosingRole?.let { RoleChooser(it) }
+                                    // Quick controls over everything but the message band, whatever else is open.
+                                    // Its Back handler is registered last, so Back closes it first.
                                     if (state.quick) {
+                                        BackHandler { state.quick = false }
                                         QuickControls(
                                             apps = state.apps,
                                             // Just under the menu bar, where it opens over other apps too.
@@ -245,13 +256,6 @@ class MainActivity : ComponentActivity() {
                                             },
                                         )
                                     }
-                                    // Settings › Unit › This unit, over the whole screen under the menu bar (Settings closes it when it is left).
-                                    if (state.sheet == Sheet.THIS_UNIT && state.screen == Screen.SETTINGS) ThisUnitSheet()
-                                    // Settings › System › Unit report, the same way and for the same reason.
-                                    if (state.sheet == Sheet.UNIT_REPORT && state.screen == Screen.SETTINGS) UnitReportSheet()
-                                    if (UnitCheck.open) UnitCheckOverlay(apps = state.apps, onDismiss = { UnitCheck.open = false })
-                                    if (Discover.open) DiscoverOverlay(onDismiss = { Discover.open = false })
-                                    state.choosingRole?.let { RoleChooser(it) }
                                     // The one message band, on the bottom edge over every screen and sheet.
                                     MessageBandHost(state.messages, Modifier.align(Alignment.BottomCenter))
                                 }
@@ -407,15 +411,25 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * The unit's Home key, the menu bar's Home key over another app (both arrive as a Home intent)
-     * and the menu bar's Home key here: back to Home, with every overlay closed.
+     * The unit's Home key and the menu bar's Home key over another app (both arrive as a Home
+     * intent): back to Home, closing Quick controls and the role chooser. Unit check and Discover
+     * stay open, so their log is still there when the driver comes back to Imola Deck.
      */
     private fun goHome() {
         state.screen = Screen.HOME
         state.choosingRole = null
         state.quick = false
+    }
+
+    /**
+     * The menu bar's Home key here in Imola Deck: back to Home as [goHome], and Unit check,
+     * Discover and Diagnostics close as well.
+     */
+    private fun barHome() {
+        goHome()
         UnitCheck.open = false
         Discover.open = false
+        Diag.open = false
     }
 
     /**
@@ -424,14 +438,17 @@ class MainActivity : ComponentActivity() {
      */
     @Composable
     private fun LauncherBar() {
-        MenuBar(quickOpen = state.quick, homeOpen = state.screen == Screen.HOME) { key ->
+        val focus = LocalFocusManager.current
+        // One underline at a time: Quick controls' while it is open, else Home's on Home.
+        MenuBar(quickOpen = state.quick, homeOpen = state.screen == Screen.HOME && !state.quick) { key ->
             when (key) {
                 BarKey.QUICK -> state.quick = !state.quick
 
-                // The same as Android's Back: whatever is open closes, else back towards Home.
-                BarKey.BACK -> onBackPressedDispatcher.onBackPressed()
+                // The same as Android's Back: while a field is being typed in, the keyboard goes
+                // first; then whatever is open closes, else back towards Home.
+                BarKey.BACK -> if (Typing.active) focus.clearFocus() else onBackPressedDispatcher.onBackPressed()
 
-                BarKey.HOME -> goHome()
+                BarKey.HOME -> barHome()
             }
         }
     }

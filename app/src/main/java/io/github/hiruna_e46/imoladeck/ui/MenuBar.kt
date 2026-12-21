@@ -235,9 +235,12 @@ private fun Modifier.barKey(label: String, onPress: (Boolean) -> Unit, action: (
                         inside = false
                         onPress(false)
                     }
+                    // An up that something else already consumed is a cancelled touch (Compose sends
+                    // one when the gesture is taken away): it lets go without acting.
+                    val cancelled = change.isConsumed
                     change.consume()
                     if (!change.pressed) {
-                        if (inside) action()
+                        if (inside && !cancelled) action()
                         break
                     }
                 }

@@ -11,7 +11,7 @@ This will be 0.2.0, the first public release.
   with your own text and photo, under the menu bar.
 - The menu bar on every screen, Home included: the time and date, Wi-Fi and Bluetooth marks, and
   Quick controls, Back and Home keys on the driver's side. Home is underlined on Home, and Quick
-  controls while it is open. The other screens keep a strip under it with their title and their
+  controls instead while it is open. The other screens keep a strip under it with their title and their
   own keys only.
 - Music card: while music plays, from Bluetooth or any app on the unit, the Radio tile shows the
   cover, the song and previous, play and next keys. Needs notification access.
