@@ -104,7 +104,7 @@ fun DiscoverOverlay(onDismiss: () -> Unit) {
                         when {
                             Discover.scanning -> FlatKey(Glyphs.WAITING, "Scanning…", fit = FlatKeyFit.Diag, enabled = false) {}
 
-                            Discover.recording -> FlatKey(Glyphs.CLOSE, "Stop", fit = FlatKeyFit.Diag) { Discover.stop() }
+                            Discover.recording -> FlatKey(Glyphs.PAUSE, "Stop", fit = FlatKeyFit.Diag) { Discover.stop() }
 
                             else -> {
                                 FlatKey(Glyphs.NEXT, "Scan", fit = FlatKeyFit.Diag) { Discover.scan(ctx) }
@@ -131,7 +131,7 @@ fun DiscoverOverlay(onDismiss: () -> Unit) {
                         FlatKey(Glyphs.CHECK, "Save on unit", fit = FlatKeyFit.Diag, enabled = idle) {
                             Discover.saveToDownloads(ctx)
                         }
-                        FlatKey(Glyphs.CLOSE, "Clear", fit = FlatKeyFit.Diag) { Discover.clear() }
+                        FlatKey(Glyphs.UNDO, "Clear", fit = FlatKeyFit.Diag) { Discover.clear() }
                     }
                     FlatKey(Glyphs.CLOSE, "Close", Modifier.padding(start = Dims.space10), fit = FlatKeyFit.Diag, onClick = onDismiss)
                 }
@@ -170,7 +170,8 @@ fun DiscoverOverlay(onDismiss: () -> Unit) {
     }
 }
 
-private fun statusStyle(recording: Boolean) = text(TypeScale.body, if (recording) Palette.logMark else Palette.inkSec, FontWeight.Medium)
+// Recording is a state, not a fault: the waiting amber, never red.
+private fun statusStyle(recording: Boolean) = text(TypeScale.body, if (recording) Palette.statusWait else Palette.inkSec, FontWeight.Medium)
 
 private fun kindColor(k: String) = when (k) {
     "MARK" -> Palette.logMark
