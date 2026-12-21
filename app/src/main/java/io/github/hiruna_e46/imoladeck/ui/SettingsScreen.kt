@@ -369,14 +369,15 @@ private fun SystemSection(ctx: Context) {
         ValueButton(if (isHome) "Change" else "Make default", glyph = Glyphs.OPEN) { st.sheet = Sheet.DEFAULT_HOME }
     }
     // The bar is an Android accessibility service: Android's own page holds the real switch, so
-    // this row shows what Android says and leads there. Off unless the driver asks for it.
+    // this row shows what Android says and leads there. Wanted by default; Imola Deck switches it on
+    // itself where the unit allows that (see BarService.ensure), and otherwise waits for Android's switch.
     val barOn = BarService.running
     SettingRow(
         "Menu bar in other apps",
         when {
-            barOn -> "Back and Home keys over other apps"
+            barOn -> "On by default. Hides for the reverse camera"
             p.barWanted -> "Waiting for Android’s Accessibility switch"
-            else -> "Off unless you switch it on"
+            else -> "Back, Home and the clock over other apps"
         },
     ) {
         Switch(barOn, "Menu bar in other apps") { want ->

@@ -31,7 +31,10 @@ import io.github.hiruna_e46.imoladeck.diag.HealthLog
 /**
  * The bar in other apps: Imola Deck's own flat bar, drawn over the unit's status bar while another
  * app is in front, with the clock, Wi-Fi and Bluetooth marks, and keys for Quick controls, Back
- * and Home. Off unless the driver switches it on in Settings › System.
+ * and Home. The launcher draws the same bar at the top of its own screens (ui/MenuBar.kt), so the
+ * bar is on every screen. On by default (owner, 21 Dec 2026): Imola Deck switches it on itself where
+ * the unit allows that ([ensure]); otherwise Android's Accessibility page has to be visited once.
+ * The driver can switch it off in Settings › System.
  *
  * It is an Android accessibility service because that is the only kind of window Android 9 lets an
  * ordinary app keep above other apps and their status bar, and the only way to press Back and Home

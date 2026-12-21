@@ -92,12 +92,13 @@ fun ColumnScope.FirstRunScreen(openPages: (List<String>) -> Unit) {
         buildList {
             if (!AppRepo.isDefaultHome(ctx)) add(Finish.HOME)
             if (UnitData.musicPossible && !UnitData.musicAccess) add(Finish.MUSIC)
-            if (!p.barWanted && !BarService.running) add(Finish.BAR)
+            // The bar is wanted by default, but Android's switch for it may still be off.
+            if (!BarService.running && !BarService.enabledInSettings(ctx)) add(Finish.BAR)
         }
     }
-    // The Home key and the Music card start on: Imola Deck needs both to work as built. The bar
-    // starts off, as it does in Settings.
-    val on = remember { mutableStateMapOf(Finish.HOME to true, Finish.MUSIC to true, Finish.BAR to false) }
+    // All three start on: Imola Deck needs the Home key and the Music card to work as built, and the
+    // menu bar in other apps is on by default, as in Settings.
+    val on = remember { mutableStateMapOf(Finish.HOME to true, Finish.MUSIC to true, Finish.BAR to true) }
     val steps = if (offer.isEmpty()) 2 else 3
     val finish = {
         p.firstRunDone = true
@@ -176,10 +177,11 @@ fun ColumnScope.FirstRunScreen(openPages: (List<String>) -> Unit) {
                     val pages = mutableListOf<String>()
                     if (Finish.HOME in offer && on[Finish.HOME] == true) pages.add(PAGE_HOME)
                     if (Finish.MUSIC in offer && on[Finish.MUSIC] == true) pages.add(PAGE_MUSIC)
-                    if (Finish.BAR in offer && on[Finish.BAR] == true) {
-                        p.barWanted = true
+                    if (Finish.BAR in offer) {
+                        val bar = on[Finish.BAR] == true
+                        p.barWanted = bar
                         // On a unit that lets Imola Deck switch the bar on itself, no page is needed.
-                        if (!BarService.enableSelf(ctx)) pages.add(PAGE_BAR)
+                        if (bar && !BarService.enableSelf(ctx)) pages.add(PAGE_BAR)
                     }
                     openPages(pages)
                 }

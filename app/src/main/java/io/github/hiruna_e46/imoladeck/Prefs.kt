@@ -131,11 +131,13 @@ class Prefs(context: Context) {
     var titleWeight by intPref("title_weight", 500)
 
     /**
-     * The driver asked for the bar in other apps (Settings › System). Android's Accessibility page
-     * holds the real switch; this remembers the wish, so the bar can be put back if the unit
+     * The driver wants the menu bar in other apps (Settings › System). On by default (owner, 21 Dec
+     * 2026): Imola Deck switches it on itself where the unit allows that, and otherwise Settings and
+     * the first run lead to Android's Accessibility page, which holds the real switch. False once the
+     * driver switches it off, here or on Android's page. It also lets the bar be put back if the unit
      * switches it off (see bar/BarService).
      */
-    var barWanted by boolPref("bar_wanted", false)
+    var barWanted by boolPref("bar_wanted", true)
 
     /** Apps the bar hides for, added by the driver in the Unit check: package names separated by commas. */
     var barHide by stringPref("bar_hide", "")

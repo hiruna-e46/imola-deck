@@ -23,8 +23,9 @@ anything anywhere: no accounts, no analytics, no crash reporting, no ads.
   paired device is connected, and holds that device's address in memory to notice when it
   disconnects. They are shown in Quick controls and on the bar, and kept in memory only. The
   Wi-Fi network's name is not read.
-- Which app is in front, only if you switch on Menu bar in other apps, so the bar can show over other
-  apps and hide for the reverse camera, the phone app and the apps you choose. See below.
+- Which app is in front, only while Menu bar in other apps is switched on, so the bar can show
+  over other apps and hide for the reverse camera, the phone app and the apps you choose. See
+  below.
 - Facts about the unit's hardware and Android build (screen, memory, processor, graphics chip)
   and frame timing, while Diagnostics is open. They are shown, not kept.
 - The unit's chip, Android version, model, firmware name, screen size in pixels and, on units
@@ -69,7 +70,9 @@ A library the app is built with (AndroidX Core) adds
 app defines it for itself, no other app can hold it, and it gives access to nothing.
 
 Notification access (for the Music card) and the accessibility service (for Menu bar in other apps)
-are not permissions but switches in Android's own settings. Both are off until you turn them on.
+are not permissions but switches in Android's own settings. Both are off until you turn them on,
+except that Imola Deck switches the bar's service on by itself if you have granted the permission
+below.
 
 ## What it can change on the unit
 
@@ -77,9 +80,11 @@ Wi-Fi and Bluetooth can be switched on or off when you tap their tiles in Quick 
 permission is an internet permission. Android's Bluetooth permission would also let an app talk to
 a paired device; Imola Deck has no code that does.
 
-Menu bar in other apps is an Android accessibility service. It is off until you switch it on: in
-Android's own Accessibility page, or from Imola Deck's own sheet if you have granted the
-permission below, which skips Android's page and its warning. Android tells it which app and
+Menu bar in other apps is an Android accessibility service. Imola Deck wants it on by default, but
+Android keeps it off until you switch it on in Android's own Accessibility page (the first run
+and Settings › System lead there). If you have granted the permission below, Imola Deck switches
+it on by itself, which skips Android's page and its warning; switching it off in Settings ›
+System stops that. Android tells it which app and
 window came to the front; that message can also carry the window's title, which the bar never
 looks at. It cannot read the contents of the screen (window content is switched off in its
 declaration), and it never types or taps for you. Its Back and Home keys ask Android for Back and
@@ -92,8 +97,8 @@ app holds it only if you run this yourself from a computer:
 
     adb shell pm grant io.github.hiruna_e46.imoladeck android.permission.WRITE_SECURE_SETTINGS
 
-It is used for one thing: switching the bar's own accessibility service on, when you ask for the
-bar and again after the unit has closed the launcher.
+It is used for one thing: switching the bar's own accessibility service on, at start while the
+bar is wanted (it is by default) and again after the unit has closed the launcher.
 
 ## Unit check
 
