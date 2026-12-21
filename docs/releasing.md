@@ -112,7 +112,7 @@ counts as not run. A bug found in the car adds a step here in the same change as
 7. The menu bar is at the top of Home, All apps (List, Cards and Grid), Settings, Now playing,
    the My car editor and the first run, with the right time and date. Its Back key steps back as
    the unit's Back does, its Home key goes Home, and its Quick controls key opens and closes Quick
-   controls just under the bar. Home is underlined on Home. Repeat with Text size › Large: nothing
+   controls just under the bar. No key is underlined on Home. Repeat with Text size › Large: nothing
    is cut off, and lists scroll.
 8. Open another app. The same bar shows over it, in the same place, with no second bar on Home
    when you come back. It is not shown over CarPlay or Android Auto.
