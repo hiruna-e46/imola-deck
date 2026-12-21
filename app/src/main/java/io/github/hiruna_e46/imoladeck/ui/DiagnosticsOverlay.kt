@@ -132,7 +132,7 @@ fun DiagnosticsOverlay(onDismiss: () -> Unit) {
                         if (crash != null) {
                             SectionHeading("Last crash")
                             BasicText(crash.lines().take(14).joinToString("\n"), style = small)
-                            FlatKey(Glyphs.CLOSE, "Clear crash", fit = FlatKeyFit.Diag) {
+                            FlatKey(Glyphs.BIN, "Clear crash", fit = FlatKeyFit.Diag) {
                                 CrashLog.clear()
                                 refresh++
                             }

@@ -383,7 +383,7 @@ fun ColumnScope.CarEditor() {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dims.space12)) {
                     FlatKey(Glyphs.FILES, "From files or USB", size = FlatKeySize.Page) { filePicker.launch(arrayOf("image/*")) }
                     if (p.carPhotoRev != 0) {
-                        FlatKey(Glyphs.CLOSE, "Remove", size = FlatKeySize.Page) {
+                        FlatKey(Glyphs.BIN, "Remove", size = FlatKeySize.Page) {
                             scope.launch {
                                 withContext(NonCancellable) {
                                     files.withLock { withContext(Dispatchers.IO) { CarPhoto.remove(ctx) } }

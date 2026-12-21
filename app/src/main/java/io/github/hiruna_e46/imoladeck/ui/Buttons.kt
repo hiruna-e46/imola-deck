@@ -195,7 +195,7 @@ fun FlatKey(
         if (dot) {
             BasicText("•", style = dotStyle(), maxLines = 1)
         } else {
-            Glyph(glyph, size.glyph, glyphInk, stroke = KEY_STROKE)
+            Glyph(glyph, size.glyph, glyphInk, stroke = KEY_STROKE, fill = glyph in Glyphs.FILLED)
         }
     }
     Box(modifier.heightIn(min = Dims.sizeTouch).then(touch), contentAlignment = Alignment.Center) {

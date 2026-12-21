@@ -104,7 +104,7 @@ fun DiscoverOverlay(onDismiss: () -> Unit) {
                         when {
                             Discover.scanning -> FlatKey(Glyphs.WAITING, "Scanning…", fit = FlatKeyFit.Diag, enabled = false) {}
 
-                            Discover.recording -> FlatKey(Glyphs.PAUSE, "Stop", fit = FlatKeyFit.Diag) { Discover.stop() }
+                            Discover.recording -> FlatKey(Glyphs.STOP, "Stop", fit = FlatKeyFit.Diag) { Discover.stop() }
 
                             else -> {
                                 FlatKey(Glyphs.NEXT, "Scan", fit = FlatKeyFit.Diag) { Discover.scan(ctx) }
@@ -131,7 +131,7 @@ fun DiscoverOverlay(onDismiss: () -> Unit) {
                         FlatKey(Glyphs.CHECK, "Save on unit", fit = FlatKeyFit.Diag, enabled = idle) {
                             Discover.saveToDownloads(ctx)
                         }
-                        FlatKey(Glyphs.UNDO, "Clear", fit = FlatKeyFit.Diag) { Discover.clear() }
+                        FlatKey(Glyphs.BIN, "Clear", fit = FlatKeyFit.Diag) { Discover.clear() }
                     }
                     FlatKey(Glyphs.CLOSE, "Close", Modifier.padding(start = Dims.space10), fit = FlatKeyFit.Diag, onClick = onDismiss)
                 }
